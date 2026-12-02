@@ -657,22 +657,22 @@ function connectPins(
 export const TUTORIALS: GuidedTutorial[] = [
   {
     id: 'tut-led',
-    label: '1. LED BASICS',
-    tooltip: 'Build a complete 5V Arduino Uno LED circuit from scratch and tune brightness',
+    label: '1. Light an LED',
+    tooltip: 'A resistor slows electricity down so the LED lights up safely without burning out.',
     initialComponents: [
-      { id: 'U1', type: 'ARDUINO', label: 'UNO', x: 8, y: 11, rotation: 0, value: 2.5, param2: 50, color: '#008184', pinVoltages: {}, branchCurrent: 0, power: 0 },
+      { id: 'U1', type: 'VDC', label: '5V', x: 8, y: 11, rotation: 0, value: 5, color: '#C74440', pinVoltages: {}, branchCurrent: 0, power: 0 },
       { id: 'R1', type: 'R', label: 'R1', x: 16, y: 7, rotation: 0, value: 330, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
       { id: 'LED1', type: 'LED', label: 'LED1', x: 22, y: 7, rotation: 0, value: 1.8, color: '#C74440', probed: true, pinVoltages: {}, branchCurrent: 0, power: 0 },
     ],
     initialWires: [
-      { id: 'tw2', fromCompId: 'LED1', fromPinId: 'K', toCompId: 'U1', toPinId: 'GND', voltage: 0, current: 0 },
+      { id: 'tw2', fromCompId: 'LED1', fromPinId: 'K', toCompId: 'U1', toPinId: 'NEG', voltage: 0, current: 0 },
     ],
     steps: [
       {
-        badge: 'STEP 1/3: CONNECT 5V POWER TO R1',
-        instruction: 'Drag from the 5V pin on UNO to the left pin of resistor R1 (this limits current so the LED stays safe!).',
+        badge: 'Step 1 of 3',
+        instruction: 'Drag from the + pin on the 5V battery to the left pin of resistor R1.',
         targetCompId: 'U1',
-        targetPinId: 'VCC',
+        targetPinId: 'POS',
         toCompId: 'R1',
         toPinId: 'A',
         check: (_c, wires) =>
@@ -683,12 +683,12 @@ export const TUTORIALS: GuidedTutorial[] = [
           ),
         autoDo: (comps, wires) => ({
           components: comps,
-          wires: connectPins(wires, 'U1', 'VCC', 'R1', 'A'),
+          wires: connectPins(wires, 'U1', 'POS', 'R1', 'A'),
         }),
       },
       {
-        badge: 'STEP 2/3: WIRE R1 → LED1 (+)',
-        instruction: 'Drag from the right pin of R1 to the + (Anode) pin on LED1 to complete the loop and light it up!',
+        badge: 'Step 2 of 3',
+        instruction: 'Drag from the right pin of R1 to the + pin on LED1 to turn it on.',
         targetCompId: 'R1',
         targetPinId: 'B',
         toCompId: 'LED1',
@@ -703,8 +703,8 @@ export const TUTORIALS: GuidedTutorial[] = [
         }),
       },
       {
-        badge: 'STEP 3/3: TUNE BRIGHTNESS (220Ω)',
-        instruction: 'Slide R1 down to 220Ω in the left panel—watch the current rise to ~14.5mA and the LED glow brighter!',
+        badge: 'Step 3 of 3',
+        instruction: 'Slide R1 down to 220Ω on the left to make the LED brighter.',
         targetCompId: 'R1',
         check: (comps) => {
           const r1 = comps.find((c) => c.id === 'R1');

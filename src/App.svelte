@@ -731,7 +731,10 @@
     // automatically restart the active preset so the user isn't stuck in a blowout loop!
     const testComps = structuredClone(components);
     const testWires = structuredClone(wires);
-    const checkStress: StressConfig = { ...stressConfig, repairGraceUntil: undefined };
+    const checkStress: StressConfig = {
+      ...stressConfig,
+      repairGraceUntil: undefined,
+    };
     for (let i = 0; i < 10; i++) {
       stepCircuitPhysics(
         testComps,
@@ -743,7 +746,9 @@
         compiledArduino,
       );
     }
-    const stillUnfixable = testComps.some((c) => c.blown || (c.stressRatio ?? 0) > 1.15);
+    const stillUnfixable = testComps.some(
+      (c) => c.blown || (c.stressRatio ?? 0) > 1.15,
+    );
     if (stillUnfixable) {
       loadPresetById(activePresetId);
       showToast("Unfixable short/overload — restarted circuit");
@@ -1345,7 +1350,12 @@ endmodule`;
       my = y2;
     }
     // Avoid routing vertically through UNO's A0 pin when wiring from below up to UNO.GND
-    if (c2.type === "ARDUINO" && w.toPinId === "GND" && y1 > y2 && Math.abs(x1 - x2) < GRID * 3) {
+    if (
+      c2.type === "ARDUINO" &&
+      w.toPinId === "GND" &&
+      y1 > y2 &&
+      Math.abs(x1 - x2) < GRID * 3
+    ) {
       const clearX = x2 - GRID;
       return {
         x1,
@@ -1357,7 +1367,15 @@ endmodule`;
         pathD: `M ${x1} ${y1} L ${clearX} ${y1} L ${clearX} ${y2} L ${x2} ${y2}`,
       };
     }
-    return { x1, y1, mx, my, x2, y2, pathD: `M ${x1} ${y1} L ${mx} ${my} L ${x2} ${y2}` };
+    return {
+      x1,
+      y1,
+      mx,
+      my,
+      x2,
+      y2,
+      pathD: `M ${x1} ${y1} L ${mx} ${my} L ${x2} ${y2}`,
+    };
   }
 
   function wireColor(v: number): string {
@@ -1811,10 +1829,20 @@ endmodule`;
           on:click={() => {
             activeSubpage = "circuit";
             showTutorialBar = false;
-            showLabsMenu = false;
           }}
         >
           CIRCUIT
+        </button>
+
+        <button
+          class="subpage-btn"
+          class:active={activeSubpage === "circuit" && showTutorialBar}
+          on:click={() => {
+            startTutorial(TUTORIALS[0]);
+            activeSubpage = "circuit";
+          }}
+        >
+          TUTORIAL
         </button>
 
         <button
@@ -1824,7 +1852,7 @@ endmodule`;
             activeSubpage === "ide" ||
             activeSubpage === "stress" ||
             activeSubpage === "glossary" ||
-            showTutorialBar}
+            activeSubpage === "about"}
           on:click={() => (activeSubpage = "labs")}
         >
           LABS
@@ -1832,241 +1860,246 @@ endmodule`;
             <span class="alert-dot">{blownCount}</span>
           {/if}
         </button>
-
-        <button
-          class="subpage-btn"
-          class:active={activeSubpage === "about"}
-          on:click={() => {
-            activeSubpage = "about";
-            showLabsMenu = false;
-          }}
-        >
-          ABOUT
-        </button>
       </nav>
     {/if}
   </div>
 
   {#if activeSubpage !== "home"}
-  <div class="banner-right">
-    <select
-      class="preset-select mode-select"
-      value={stressConfig.physicsMode ?? "realistic"}
-      on:change={(e) => setPhysicsMode(e.currentTarget.value as PhysicsMode)}
-      on:mouseenter={(e) =>
-        setHover(
-          e,
-          "PHYSICS & BURNOUT SETTINGS",
-          "REALISTIC: Exact Shockley/Ebers-Moll physics + hardware burnout (e.g. 25Ω on 5V LED = 124.5mA blows LED & Arduino pin). LIMITED: Exact physics + overload warnings without destroying parts. SANDBOX: Ideal textbook models, no burnout.",
-        )}
-      on:mousemove={moveHover}
-      on:mouseleave={clearHover}
-    >
-      <option value="realistic">REALISTIC</option>
-      <option value="limited">LIMITED</option>
-      <option value="sandbox">SANDBOX</option>
-    </select>
-
-    <select
-      class="preset-select"
-      value={activePresetId}
-      on:change={(e) => {
-        activeSubpage = "circuit";
-        loadPresetById(e.currentTarget.value);
-      }}
-      on:mouseenter={(e) =>
-        setHover(
-          e,
-          "CIRCUIT PRESETS",
-          "Load a pre-wired analog, Arduino, or FPGA circuit",
-        )}
-      on:mousemove={moveHover}
-      on:mouseleave={clearHover}
-    >
-      <option value="" disabled>Presets…</option>
-      {#each PRESETS as preset}
-        <option value={preset.id}>{preset.label}</option>
-      {/each}
-    </select>
-
-    {#if blownCount > 0}
-      <button
-        class="repair-pill"
-        on:click={repairAllComponents}
+    <div class="banner-right">
+      <select
+        class="preset-select mode-select"
+        value={stressConfig.physicsMode ?? "realistic"}
+        on:change={(e) => setPhysicsMode(e.currentTarget.value as PhysicsMode)}
         on:mouseenter={(e) =>
           setHover(
             e,
-            "REPAIR BLOWN PARTS",
-            "Restore burned-out components and reset surge",
+            "PHYSICS & BURNOUT SETTINGS",
+            "REALISTIC: Exact Shockley/Ebers-Moll physics + hardware burnout (e.g. 25Ω on 5V LED = 124.5mA blows LED & Arduino pin). LIMITED: Exact physics + overload warnings without destroying parts. SANDBOX: Ideal textbook models, no burnout.",
           )}
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
       >
-        REPAIR ({blownCount})
-      </button>
-    {/if}
+        <option value="realistic">REALISTIC</option>
+        <option value="limited">LIMITED</option>
+        <option value="sandbox">SANDBOX</option>
+      </select>
 
-    <button
-      class="ctrl-btn"
-      aria-label="Undo"
-      disabled={undoStack.length === 0}
-      on:click={undo}
-      on:mouseenter={(e) =>
-        setHover(e, "UNDO [Ctrl/Cmd+Z]", "Undo last circuit edit")}
-      on:mousemove={moveHover}
-      on:mouseleave={clearHover}
-    >
-      ↶
-    </button>
+      <select
+        class="preset-select"
+        value={activePresetId}
+        on:change={(e) => {
+          activeSubpage = "circuit";
+          loadPresetById(e.currentTarget.value);
+        }}
+        on:mouseenter={(e) =>
+          setHover(
+            e,
+            "CIRCUIT PRESETS",
+            "Load a pre-wired analog, Arduino, or FPGA circuit",
+          )}
+        on:mousemove={moveHover}
+        on:mouseleave={clearHover}
+      >
+        <option value="" disabled>Presets…</option>
+        {#each PRESETS as preset}
+          <option value={preset.id}>{preset.label}</option>
+        {/each}
+      </select>
 
-    <button
-      class="ctrl-btn"
-      aria-label="Redo"
-      disabled={redoStack.length === 0}
-      on:click={redo}
-      on:mouseenter={(e) =>
-        setHover(e, "REDO [Ctrl/Cmd+Shift+Z]", "Redo circuit edit")}
-      on:mousemove={moveHover}
-      on:mouseleave={clearHover}
-    >
-      ↷
-    </button>
+      {#if blownCount > 0}
+        <button
+          class="repair-pill"
+          on:click={repairAllComponents}
+          on:mouseenter={(e) =>
+            setHover(
+              e,
+              "REPAIR BLOWN PARTS",
+              "Restore burned-out components and reset surge",
+            )}
+          on:mousemove={moveHover}
+          on:mouseleave={clearHover}
+        >
+          REPAIR ({blownCount})
+        </button>
+      {/if}
 
-    <button
-      class="ctrl-btn"
-      on:click={copyShareUrl}
-      on:mouseenter={(e) =>
-        setHover(e, "SHARE URL", "Copy shareable circuit link to clipboard")}
-      on:mousemove={moveHover}
-      on:mouseleave={clearHover}
-    >
-      SHARE
-    </button>
-
-    <div class="export-wrap">
       <button
         class="ctrl-btn"
-        on:click={() => (showExportMenu = !showExportMenu)}
+        aria-label="Undo"
+        disabled={undoStack.length === 0}
+        on:click={undo}
+        on:mouseenter={(e) =>
+          setHover(e, "UNDO [Ctrl/Cmd+Z]", "Undo last circuit edit")}
+        on:mousemove={moveHover}
+        on:mouseleave={clearHover}
+      >
+        ↶
+      </button>
+
+      <button
+        class="ctrl-btn"
+        aria-label="Redo"
+        disabled={redoStack.length === 0}
+        on:click={redo}
+        on:mouseenter={(e) =>
+          setHover(e, "REDO [Ctrl/Cmd+Shift+Z]", "Redo circuit edit")}
+        on:mousemove={moveHover}
+        on:mouseleave={clearHover}
+      >
+        ↷
+      </button>
+
+      <button
+        class="ctrl-btn"
+        on:click={copyShareUrl}
+        on:mouseenter={(e) =>
+          setHover(e, "SHARE URL", "Copy shareable circuit link to clipboard")}
+        on:mousemove={moveHover}
+        on:mouseleave={clearHover}
+      >
+        SHARE
+      </button>
+
+      <div class="export-wrap">
+        <button
+          class="ctrl-btn"
+          on:click={() => (showExportMenu = !showExportMenu)}
+          on:mouseenter={(e) =>
+            setHover(
+              e,
+              "EXPORT",
+              "Download SPICE (.cir), Arduino (.ino), Verilog (.v), SVG, or PNG",
+            )}
+          on:mousemove={moveHover}
+          on:mouseleave={clearHover}
+        >
+          EXPORT
+        </button>
+        {#if showExportMenu}
+          <div class="export-menu">
+            <button
+              on:click={() => {
+                downloadTextFile(
+                  "circuit.circuitfab.json",
+                  exportCircuitJson({ components, wires, customChips }),
+                );
+                showExportMenu = false;
+                showToast("Saved circuit.circuitfab.json");
+              }}
+            >
+              SAVE FILE (.json)
+            </button>
+            <button
+              on:click={() => {
+                importFileInput?.click();
+                showExportMenu = false;
+              }}
+            >
+              IMPORT FILE (.json)
+            </button>
+            <button
+              on:click={() => {
+                downloadTextFile(
+                  "circuitfab_pcb.stl",
+                  exportPcbStl(components, GRID),
+                );
+                showExportMenu = false;
+                showToast("Exported 3D PCB (.stl)");
+              }}
+            >
+              3D MODEL (.stl)
+            </button>
+            <button
+              on:click={() => {
+                downloadTextFile(
+                  "circuit.cir",
+                  generateSpiceNetlist(components, wires, customChips),
+                );
+                showExportMenu = false;
+                showToast("Exported SPICE .cir");
+              }}
+            >
+              SPICE (.cir)
+            </button>
+            <button
+              on:click={() => {
+                downloadTextFile("firmware.ino", avrSourceCode);
+                showExportMenu = false;
+                showToast("Exported Arduino .ino");
+              }}
+            >
+              ARDUINO (.ino)
+            </button>
+            <button
+              on:click={() => {
+                downloadTextFile("fpga_clb.v", verilogSourceCode);
+                showExportMenu = false;
+                showToast("Exported Verilog .v");
+              }}
+            >
+              VERILOG (.v)
+            </button>
+            <button
+              on:click={() => {
+                if (svgEl) exportSvgSchematic(svgEl);
+                showExportMenu = false;
+                showToast("Exported SVG");
+              }}
+            >
+              SCHEMATIC (.svg)
+            </button>
+            <button
+              on:click={() => {
+                if (svgEl) exportPngSchematic(svgEl);
+                showExportMenu = false;
+                showToast("Exported PNG");
+              }}
+            >
+              IMAGE (.png)
+            </button>
+          </div>
+        {/if}
+      </div>
+      <input
+        bind:this={importFileInput}
+        type="file"
+        accept=".json,.circuitfab.json,.stl"
+        style="display:none"
+        on:change={handleImportFile}
+      />
+
+      <button
+        class="ctrl-btn"
+        aria-label={running ? "Pause simulation" : "Run simulation"}
+        class:active={running}
+        on:click={() => (running = !running)}
         on:mouseenter={(e) =>
           setHover(
             e,
-            "EXPORT",
-            "Download SPICE (.cir), Arduino (.ino), Verilog (.v), SVG, or PNG",
+            running ? "PAUSE [SPACE]" : "RUN [SPACE]",
+            "Toggle real-time physics solver",
           )}
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
       >
-        EXPORT
+        {running ? "❚❚" : "▶"}
       </button>
-      {#if showExportMenu}
-        <div class="export-menu">
-          <button
-            on:click={() => {
-              downloadTextFile(
-                "circuit.circuitfab.json",
-                exportCircuitJson({ components, wires, customChips }),
-              );
-              showExportMenu = false;
-              showToast("Saved circuit.circuitfab.json");
-            }}>SAVE FILE (.json)</button
-          >
-          <button
-            on:click={() => {
-              importFileInput?.click();
-              showExportMenu = false;
-            }}>IMPORT FILE (.json)</button
-          >
-          <button
-            on:click={() => {
-              downloadTextFile("circuitfab_pcb.stl", exportPcbStl(components, GRID));
-              showExportMenu = false;
-              showToast("Exported 3D PCB (.stl)");
-            }}>3D MODEL (.stl)</button
-          >
-          <button
-            on:click={() => {
-              downloadTextFile(
-                "circuit.cir",
-                generateSpiceNetlist(components, wires, customChips),
-              );
-              showExportMenu = false;
-              showToast("Exported SPICE .cir");
-            }}>SPICE (.cir)</button
-          >
-          <button
-            on:click={() => {
-              downloadTextFile("firmware.ino", avrSourceCode);
-              showExportMenu = false;
-              showToast("Exported Arduino .ino");
-            }}>ARDUINO (.ino)</button
-          >
-          <button
-            on:click={() => {
-              downloadTextFile("fpga_clb.v", verilogSourceCode);
-              showExportMenu = false;
-              showToast("Exported Verilog .v");
-            }}>VERILOG (.v)</button
-          >
-          <button
-            on:click={() => {
-              if (svgEl) exportSvgSchematic(svgEl);
-              showExportMenu = false;
-              showToast("Exported SVG");
-            }}>SCHEMATIC (.svg)</button
-          >
-          <button
-            on:click={() => {
-              if (svgEl) exportPngSchematic(svgEl);
-              showExportMenu = false;
-              showToast("Exported PNG");
-            }}>IMAGE (.png)</button
-          >
-        </div>
-      {/if}
+
+      <button
+        class="ctrl-btn danger"
+        aria-label="Clear board"
+        on:click={clearBoard}
+        on:mouseenter={(e) =>
+          setHover(e, "CLEAR", "Clear all components and wires")}
+        on:mousemove={moveHover}
+        on:mouseleave={clearHover}
+      >
+        ✕
+      </button>
     </div>
-    <input
-      bind:this={importFileInput}
-      type="file"
-      accept=".json,.circuitfab.json,.stl"
-      style="display:none"
-      on:change={handleImportFile}
-    />
-
-    <button
-      class="ctrl-btn"
-      aria-label={running ? "Pause simulation" : "Run simulation"}
-      class:active={running}
-      on:click={() => (running = !running)}
-      on:mouseenter={(e) =>
-        setHover(
-          e,
-          running ? "PAUSE [SPACE]" : "RUN [SPACE]",
-          "Toggle real-time physics solver",
-        )}
-      on:mousemove={moveHover}
-      on:mouseleave={clearHover}
-    >
-      {running ? "❚❚" : "▶"}
-    </button>
-
-    <button
-      class="ctrl-btn danger"
-      aria-label="Clear board"
-      on:click={clearBoard}
-      on:mouseenter={(e) =>
-        setHover(e, "CLEAR", "Clear all components and wires")}
-      on:mousemove={moveHover}
-      on:mouseleave={clearHover}
-    >
-      ✕
-    </button>
-  </div>
   {:else}
     <div class="banner-right">
-      <button
-        class="subpage-btn"
-        on:click={() => (activeSubpage = "about")}
-      >
+      <button class="subpage-btn" on:click={() => (activeSubpage = "about")}>
         ABOUT
       </button>
     </div>
@@ -2086,28 +2119,134 @@ endmodule`;
         fill="none"
         aria-hidden="true"
       >
-        <rect x="8" y="8" width="304" height="94" rx="12" fill="#FFFFFF" stroke="#D8DEE4" stroke-width="1.5" />
+        <rect
+          x="8"
+          y="8"
+          width="304"
+          height="94"
+          rx="12"
+          fill="#FFFFFF"
+          stroke="#D8DEE4"
+          stroke-width="1.5"
+        />
         <!-- 5V Source -->
-        <circle cx="58" cy="55" r="18" fill="#FFD8BE" stroke="#E5B290" stroke-width="1.5" />
-        <text x="58" y="59" text-anchor="middle" fill="#1F2328" font-size="11" font-weight="700">5V</text>
+        <circle
+          cx="58"
+          cy="55"
+          r="18"
+          fill="#FFD8BE"
+          stroke="#E5B290"
+          stroke-width="1.5"
+        />
+        <text
+          x="58"
+          y="59"
+          text-anchor="middle"
+          fill="#1F2328"
+          font-size="11"
+          font-weight="700"
+        >
+          5V
+        </text>
         <!-- Wire to Resistor -->
-        <line x1="76" y1="55" x2="112" y2="55" stroke="#2D70B3" stroke-width="2.5" stroke-linecap="round" />
+        <line
+          x1="76"
+          y1="55"
+          x2="112"
+          y2="55"
+          stroke="#2D70B3"
+          stroke-width="2.5"
+          stroke-linecap="round"
+        />
         <!-- Resistor -->
-        <rect x="112" y="45" width="46" height="20" rx="4" fill="#F4F5F7" stroke="#57606A" stroke-width="1.5" />
-        <line x1="122" y1="45" x2="122" y2="65" stroke="#C74440" stroke-width="2.5" />
-        <line x1="132" y1="45" x2="132" y2="65" stroke="#FA7E19" stroke-width="2.5" />
-        <line x1="146" y1="45" x2="146" y2="65" stroke="#388C46" stroke-width="2.5" />
+        <rect
+          x="112"
+          y="45"
+          width="46"
+          height="20"
+          rx="4"
+          fill="#F4F5F7"
+          stroke="#57606A"
+          stroke-width="1.5"
+        />
+        <line
+          x1="122"
+          y1="45"
+          x2="122"
+          y2="65"
+          stroke="#C74440"
+          stroke-width="2.5"
+        />
+        <line
+          x1="132"
+          y1="45"
+          x2="132"
+          y2="65"
+          stroke="#FA7E19"
+          stroke-width="2.5"
+        />
+        <line
+          x1="146"
+          y1="45"
+          x2="146"
+          y2="65"
+          stroke="#388C46"
+          stroke-width="2.5"
+        />
         <!-- Wire to LED -->
-        <line x1="158" y1="55" x2="196" y2="55" stroke="#2D70B3" stroke-width="2.5" stroke-linecap="round" />
+        <line
+          x1="158"
+          y1="55"
+          x2="196"
+          y2="55"
+          stroke="#2D70B3"
+          stroke-width="2.5"
+          stroke-linecap="round"
+        />
         <!-- Glowing LED -->
         <circle cx="216" cy="55" r="22" fill="#388C46" fill-opacity="0.14" />
-        <circle cx="216" cy="55" r="14" fill="#388C46" stroke="#1F2328" stroke-width="1.5" />
+        <circle
+          cx="216"
+          cy="55"
+          r="14"
+          fill="#388C46"
+          stroke="#1F2328"
+          stroke-width="1.5"
+        />
         <circle cx="212" cy="51" r="3.5" fill="#FFFFFF" fill-opacity="0.7" />
         <!-- Ground -->
-        <line x1="230" y1="55" x2="264" y2="55" stroke="#57606A" stroke-width="2" />
-        <line x1="264" y1="45" x2="264" y2="65" stroke="#1F2328" stroke-width="2" />
-        <line x1="270" y1="49" x2="270" y2="61" stroke="#1F2328" stroke-width="2" />
-        <line x1="276" y1="52" x2="276" y2="58" stroke="#1F2328" stroke-width="2" />
+        <line
+          x1="230"
+          y1="55"
+          x2="264"
+          y2="55"
+          stroke="#57606A"
+          stroke-width="2"
+        />
+        <line
+          x1="264"
+          y1="45"
+          x2="264"
+          y2="65"
+          stroke="#1F2328"
+          stroke-width="2"
+        />
+        <line
+          x1="270"
+          y1="49"
+          x2="270"
+          y2="61"
+          stroke="#1F2328"
+          stroke-width="2"
+        />
+        <line
+          x1="276"
+          y1="52"
+          x2="276"
+          y2="58"
+          stroke="#1F2328"
+          stroke-width="2"
+        />
       </svg>
 
       <h1 class="home-title">CircuitFab</h1>
@@ -2245,9 +2384,7 @@ endmodule`;
 
         <article class="lab-card">
           <h2>Code IDE</h2>
-          <p>
-            Simulated Arduino C and Verilog HDL editor wired to board pins.
-          </p>
+          <p>Simulated Arduino C and Verilog HDL editor wired to board pins.</p>
           <button
             class="lab-launch-btn"
             on:click={() => (activeSubpage = "ide")}
@@ -2257,7 +2394,9 @@ endmodule`;
         </article>
 
         <article class="lab-card">
-          <h2>Stress Lab {#if blownCount > 0}({blownCount} blown){/if}</h2>
+          <h2>
+            Stress Lab {#if blownCount > 0}({blownCount} blown){/if}
+          </h2>
           <p>
             Sweep temperature (-40°C to +150°C), voltage surges, and EMI to test
             component failure limits.
@@ -2271,16 +2410,24 @@ endmodule`;
         </article>
 
         <article class="lab-card">
-          <h2>Glossary</h2>
+          <h2>Glossary &amp; About</h2>
           <p>
-            Reference notes and formulas for every component in the library.
+            Component reference notes, Ohm's law formulas, and project overview.
           </p>
-          <button
-            class="lab-launch-btn"
-            on:click={() => (activeSubpage = "glossary")}
-          >
-            Open Glossary →
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button
+              class="lab-launch-btn"
+              on:click={() => (activeSubpage = "glossary")}
+            >
+              Glossary →
+            </button>
+            <button
+              class="lab-launch-btn"
+              on:click={() => (activeSubpage = "about")}
+            >
+              About →
+            </button>
+          </div>
         </article>
       </div>
     </div>
@@ -2989,9 +3136,9 @@ endmodule`;
                 />
                 <rect x="-6" y="-5" width="12" height="10" fill={chip.color} />
               </svg>
-              <span class="tile-label" style="color: {chip.color}"
-                >{chip.name}</span
-              >
+              <span class="tile-label" style="color: {chip.color}">
+                {chip.name}
+              </span>
             </button>
           {/each}
         {/if}
@@ -3047,11 +3194,11 @@ endmodule`;
                 <div class="expr-equation">
                   <span class="expr-name">{comp.label}</span>
                   {#if comp.blown}
-                    <span class="blown-badge"
-                      >{comp.failureReason
+                    <span class="blown-badge">
+                      {comp.failureReason
                         ? comp.failureReason.split(" ")[0]
-                        : "BLOWN!"}</span
-                    >
+                        : "BLOWN!"}
+                    </span>
                     <button
                       class="mini-repair-btn"
                       on:click|stopPropagation={() => repairComponent(comp.id)}
@@ -3086,26 +3233,25 @@ endmodule`;
                       = {comp.fpgaProfile ?? "LUT4"}
                     </button>
                   {:else if comp.type === "SEG7"}
-                    <span class="expr-val"
-                      >= 0x{(comp.state?.hexVal ?? 0)
-                        .toString(16)
-                        .toUpperCase()}</span
-                    >
+                    <span class="expr-val">
+                      = 0x{(comp.state?.hexVal ?? 0).toString(16).toUpperCase()}
+                    </span>
                   {:else if comp.type === "COUNTER4" || comp.type === "SHIFT4"}
-                    <span class="expr-val"
-                      >= {(comp.state?.cnt ?? 0).toString(2).padStart(4, "0")} ({comp
-                        .state?.cnt ?? 0})</span
-                    >
+                    <span class="expr-val">
+                      = {(comp.state?.cnt ?? 0).toString(2).padStart(4, "0")} ({comp
+                        .state?.cnt ?? 0})
+                    </span>
                   {:else if comp.type !== "GND" && comp.type !== "CUSTOM_IC"}
-                    <span class="expr-val"
-                      >= {formatSI(comp.value, cat.shortUnit)}</span
-                    >
+                    <span class="expr-val">
+                      = {formatSI(comp.value, cat.shortUnit)}
+                    </span>
                   {/if}
                 </div>
 
                 <div class="expr-right">
-                  <span class="telemetry-pill">{formatElec(vPrimary, "V")}</span
-                  >
+                  <span class="telemetry-pill">
+                    {formatElec(vPrimary, "V")}
+                  </span>
                   <button
                     class="icon-action"
                     on:click|stopPropagation={() => rotateComponent(comp.id)}
@@ -3173,12 +3319,12 @@ endmodule`;
 
               {#if cat.param2Label && comp.param2 !== undefined}
                 <div class="slider-wrap secondary-row">
-                  <span class="param2-label"
-                    >{cat.param2Label}: {comp.param2}{cat.param2Label ===
+                  <span class="param2-label">
+                    {cat.param2Label}: {comp.param2}{cat.param2Label ===
                       "DUTY" || cat.param2Label === "WIPER"
                       ? "%"
-                      : "Hz"}</span
-                  >
+                      : "Hz"}
+                  </span>
                   <input
                     type="range"
                     min={cat.minParam2}
@@ -3228,8 +3374,10 @@ endmodule`;
                 </div>
                 <button
                   class="icon-action"
-                  on:click={() => (showTutorialBar = false)}>✕</button
+                  on:click={() => (showTutorialBar = false)}
                 >
+                  ✕
+                </button>
               </div>
 
               <div class="tut-dock-body">
@@ -3243,17 +3391,16 @@ endmodule`;
                       {#each activeTutorial.steps as _s, idx}
                         <span
                           class="step-dot"
-                          class:done={tutorialCompleted || idx < tutorialStepIdx}
+                          class:done={tutorialCompleted ||
+                            idx < tutorialStepIdx}
                           class:current={!tutorialCompleted &&
                             idx === tutorialStepIdx}
                         ></span>
                       {/each}
                     </div>
-                    <strong
-                      >{tutorialCompleted
-                        ? "LESSON COMPLETE"
-                        : curStep?.badge}</strong
-                    >
+                    <strong>
+                      {tutorialCompleted ? "LESSON COMPLETE" : curStep?.badge}
+                    </strong>
                     <span>
                       {tutorialCompleted
                         ? "Lesson complete. Continue to the next lesson or edit the circuit."
@@ -3274,7 +3421,7 @@ endmodule`;
                       class="auto-step-btn"
                       on:click={doCurrentTutorialStep}
                     >
-                      DO STEP FOR ME
+                      Do it for me
                     </button>
                   {:else}
                     <button
@@ -3288,7 +3435,7 @@ endmodule`;
                         startTutorial(nextTut);
                       }}
                     >
-                      NEXT LESSON →
+                      Next lesson →
                     </button>
                   {/if}
                 </div>
@@ -3358,6 +3505,22 @@ endmodule`;
                 on:mouseleave={clearHover}
               >
                 ∿ SCOPE
+              </button>
+              <button
+                class="mini-pill"
+                on:click={() => {
+                  if (components.length === 0) return;
+                  pushHistory();
+                  const cols = Math.max(3, Math.ceil(Math.sqrt(components.length)));
+                  components = components.map((c, idx) => ({
+                    ...c,
+                    x: 6 + (idx % cols) * 6,
+                    y: 6 + Math.floor(idx / cols) * 5,
+                  }));
+                  showToast(`Tidied ${components.length} components`);
+                }}
+              >
+                TIDY LAYOUT
               </button>
               <button
                 class="mini-pill"
@@ -4174,16 +4337,20 @@ endmodule`;
                         text-anchor="middle"
                         font-size="16"
                         font-weight="700"
-                        fill="#C74440">+</text
+                        fill="#C74440"
                       >
+                        +
+                      </text>
                       <text
                         x="34"
                         y="-10"
                         text-anchor="middle"
                         font-size="16"
                         font-weight="700"
-                        fill="#2D70B3">−</text
+                        fill="#2D70B3"
                       >
+                        −
+                      </text>
                     {:else if comp.type === "POT"}
                       <line
                         x1={-GRID * 2}
@@ -4421,22 +4588,28 @@ endmodule`;
                         y="-8"
                         font-size="15"
                         font-weight="700"
-                        fill="#57606A">B</text
+                        fill="#57606A"
                       >
+                        B
+                      </text>
                       <text
                         x="14"
                         y="-34"
                         font-size="15"
                         font-weight="700"
-                        fill="#57606A">{comp.type === "NPN" ? "C" : "E"}</text
+                        fill="#57606A"
                       >
+                        {comp.type === "NPN" ? "C" : "E"}
+                      </text>
                       <text
                         x="14"
                         y="44"
                         font-size="15"
                         font-weight="700"
-                        fill="#57606A">{comp.type === "NPN" ? "E" : "C"}</text
+                        fill="#57606A"
                       >
+                        {comp.type === "NPN" ? "E" : "C"}
+                      </text>
                     {:else if comp.type === "NMOS"}
                       <circle
                         cx="2"
@@ -4518,15 +4691,19 @@ endmodule`;
                         y="-12"
                         font-size="16"
                         font-weight="700"
-                        fill="#1F2328">+</text
+                        fill="#1F2328"
                       >
+                        +
+                      </text>
                       <text
                         x="-23"
                         y="22"
                         font-size="16"
                         font-weight="700"
-                        fill="#1F2328">−</text
+                        fill="#1F2328"
                       >
+                        −
+                      </text>
                     {:else if comp.type === "LOGIC_IN"}
                       <rect
                         x="-32"
@@ -4797,16 +4974,19 @@ endmodule`;
                         font-size="15"
                         font-weight="700"
                         fill="#1F2328"
-                        >{comp.type === "SR_LATCH" ? "S" : "D"}</text
                       >
+                        {comp.type === "SR_LATCH" ? "S" : "D"}
+                      </text>
                       {#if comp.type === "SR_LATCH"}
                         <text
                           x="-22"
                           y={GRID + 5}
                           font-size="15"
                           font-weight="700"
-                          fill="#1F2328">R</text
+                          fill="#1F2328"
                         >
+                          R
+                        </text>
                       {/if}
                       <text
                         x="20"
@@ -4814,16 +4994,20 @@ endmodule`;
                         text-anchor="end"
                         font-size="15"
                         font-weight="700"
-                        fill="#1F2328">Q</text
+                        fill="#1F2328"
                       >
+                        Q
+                      </text>
                       <text
                         x="24"
                         y={GRID + 5}
                         text-anchor="end"
                         font-size="15"
                         font-weight="700"
-                        fill="#57606A">~Q</text
+                        fill="#57606A"
                       >
+                        ~Q
+                      </text>
                     {:else if comp.type === "COUNTER4" || comp.type === "SHIFT4"}
                       <rect
                         x="-58"
@@ -5295,9 +5479,9 @@ endmodule`;
 
           <!-- Bottom-Left 2D Zoom Controls -->
           <div class="zoom-controls">
-            <button on:click={() => (zoom = Math.min(2.2, zoom * 1.15))}
-              >+</button
-            >
+            <button on:click={() => (zoom = Math.min(2.2, zoom * 1.15))}>
+              +
+            </button>
             <button
               on:click={() => {
                 zoom = 0.96;
@@ -5306,9 +5490,9 @@ endmodule`;
             >
               {Math.round(zoom * 100)}%
             </button>
-            <button on:click={() => (zoom = Math.max(0.45, zoom * 0.85))}
-              >−</button
-            >
+            <button on:click={() => (zoom = Math.max(0.45, zoom * 0.85))}>
+              −
+            </button>
           </div>
         </div>
       {/if}
@@ -5335,9 +5519,9 @@ endmodule`;
           <canvas bind:this={canvas3dEl} class="canvas-3d"></canvas>
 
           <div class="controls-3d">
-            <button on:click|stopPropagation={() => (cam3D.yaw -= 0.3)}
-              >⟲</button
-            >
+            <button on:click|stopPropagation={() => (cam3D.yaw -= 0.3)}>
+              ⟲
+            </button>
             <button
               on:click|stopPropagation={() => {
                 cam3D = {
@@ -5352,15 +5536,18 @@ endmodule`;
             >
               RESET
             </button>
-            <button on:click|stopPropagation={() => (cam3D.yaw += 0.3)}
-              >⟳</button
-            >
+            <button on:click|stopPropagation={() => (cam3D.yaw += 0.3)}>
+              ⟳
+            </button>
             <button on:click|stopPropagation={() => (full3D = !full3D)}>
               {full3D ? "SPLIT" : "FULL"}
             </button>
             <button
               on:click|stopPropagation={() => {
-                downloadTextFile("circuitfab_pcb.stl", exportPcbStl(components, GRID));
+                downloadTextFile(
+                  "circuitfab_pcb.stl",
+                  exportPcbStl(components, GRID),
+                );
                 showToast("Downloaded 3D PCB (.stl)");
               }}
               title="Download 3D PCB as .stl"
@@ -5387,8 +5574,10 @@ endmodule`;
                   <strong>{c3d.label} — {cat3d.tooltipTitle}</strong>
                   <button
                     class="icon-action"
-                    on:click={() => (inspected3DCompId = null)}>✕</button
+                    on:click={() => (inspected3DCompId = null)}
                   >
+                    ✕
+                  </button>
                 </div>
                 <p class="insp-desc">{cat3d.tooltipPhysics}</p>
                 <div class="insp-metrics">
@@ -5404,7 +5593,11 @@ endmodule`;
 
       <!-- Bottom-Right Live Oscilloscope (slides into 2D pane when 3D view is open) -->
       {#if showScope}
-        <div class="scope-card" class:over-2d={show3DDrawer && !full3D} role="region">
+        <div
+          class="scope-card"
+          class:over-2d={show3DDrawer && !full3D}
+          role="region"
+        >
           <div class="scope-header">
             <div class="scope-traces">
               {#each components.filter((c) => c.probed) as pc (pc.id)}
@@ -5430,9 +5623,9 @@ endmodule`;
               >
                 {simSpeed}x
               </button>
-              <button class="icon-action" on:click={() => (probeHistory = [])}
-                >↺</button
-              >
+              <button class="icon-action" on:click={() => (probeHistory = [])}>
+                ↺
+              </button>
             </div>
           </div>
           <canvas bind:this={scopeCanvas} width="320" height="135"></canvas>
@@ -5531,18 +5724,28 @@ endmodule`;
               y="-26"
               font-size="15"
               font-weight="700"
-              fill="#1F2328">I0</text
+              fill="#1F2328"
             >
-            <text x="-120" y="4" font-size="15" font-weight="700" fill="#1F2328"
-              >I1</text
+              I0
+            </text>
+            <text
+              x="-120"
+              y="4"
+              font-size="15"
+              font-weight="700"
+              fill="#1F2328"
             >
+              I1
+            </text>
             <text
               x="-120"
               y="34"
               font-size="15"
               font-weight="700"
-              fill="#1F2328">I2</text
+              fill="#1F2328"
             >
+              I2
+            </text>
             <line
               x1="-100"
               y1="-30"
@@ -5603,12 +5806,18 @@ endmodule`;
               stroke="#FA7E19"
               stroke-width="2.4"
             />
-            <text x="90" y="-17" font-size="15" font-weight="700" fill="#6042A6"
-              >Y0</text
+            <text
+              x="90"
+              y="-17"
+              font-size="15"
+              font-weight="700"
+              fill="#6042A6"
             >
-            <text x="90" y="28" font-size="15" font-weight="700" fill="#FA7E19"
-              >Y1</text
-            >
+              Y0
+            </text>
+            <text x="90" y="28" font-size="15" font-weight="700" fill="#FA7E19">
+              Y1
+            </text>
           </g>
         </svg>
       </div>
@@ -5845,15 +6054,19 @@ endmodule`;
                 y="-12"
                 font-size="15"
                 font-weight="700"
-                fill="#1F2328">IN</text
+                fill="#1F2328"
               >
+                IN
+              </text>
               <text
                 x="45"
                 y="-28"
                 font-size="15"
                 font-weight="700"
-                fill="#2D70B3">OUT</text
+                fill="#2D70B3"
               >
+                OUT
+              </text>
             {:else if newChipTemplate === "h-bridge"}
               <circle
                 cx="0"
@@ -5908,15 +6121,19 @@ endmodule`;
                 y="5"
                 font-size="15"
                 font-weight="700"
-                fill="#1F2328">DRV</text
+                fill="#1F2328"
               >
+                DRV
+              </text>
               <text
                 x="38"
                 y="-8"
                 font-size="15"
                 font-weight="700"
-                fill="#FA7E19">OUT</text
+                fill="#FA7E19"
               >
+                OUT
+              </text>
             {:else if newChipTemplate === "schmitt"}
               <polygon
                 points="-45,-16 -45,16 -15,0"
@@ -6128,9 +6345,9 @@ endmodule`;
         </div>
         <div class="reg-box">
           <span class="reg-name">ADC0 (PIN A0)</span>
-          <span class="reg-val"
-            >{activeArduinoComp?.state?.adcA0 ?? 0} / 1023</span
-          >
+          <span class="reg-val">
+            {activeArduinoComp?.state?.adcA0 ?? 0} / 1023
+          </span>
         </div>
         <div class="reg-box">
           <span class="reg-name">FPGA LUT4 HEX</span>
@@ -6146,9 +6363,9 @@ endmodule`;
         </div>
         <div class="reg-box">
           <span class="reg-name">SERIAL MONITOR (9600)</span>
-          <span class="reg-val"
-            >{compiledArduino?.serialLines?.[0] ?? "IDLE"}</span
-          >
+          <span class="reg-val">
+            {compiledArduino?.serialLines?.[0] ?? "IDLE"}
+          </span>
         </div>
       </div>
 
@@ -6328,8 +6545,9 @@ endmodule`;
         </div>
 
         <div class="stress-row">
-          <span>CLOCK OVERDRIVE: {stressConfig.clockOverdrive.toFixed(1)}x</span
-          >
+          <span>
+            CLOCK OVERDRIVE: {stressConfig.clockOverdrive.toFixed(1)}x
+          </span>
           <input
             type="range"
             min="0.5"
@@ -6373,9 +6591,9 @@ endmodule`;
               {:else if comp.failureReason}
                 <span class="overload-badge">{comp.failureReason}</span>
               {:else}
-                <span class="stress-pct"
-                  >{pct}% LOAD · {formatElec(comp.branchCurrent, "A")}</span
-                >
+                <span class="stress-pct">
+                  {pct}% LOAD · {formatElec(comp.branchCurrent, "A")}
+                </span>
               {/if}
             </div>
             <div class="stress-bar-bg">
@@ -6426,13 +6644,13 @@ endmodule`;
         <p>
           <strong>How it works in the circuit diagram:</strong> Inside our FPGA
           block are tiny programmable memory tables called
-          <strong>LUTs (Look-Up Tables)</strong>. The 4 input pins on the left (<strong
-            >I0, I1, I2, I3</strong
-          >) read live 0V (OFF) or 5V (ON) signals from your circuit. Those 4
-          bits form a 4-bit address (0000 to 1111) that looks up the output in
-          the FPGA's truth table and immediately drives the output pins on the
-          right (<strong>Y0, Y1</strong>) to control LEDs, 7-segment displays,
-          or other chips.
+          <strong>LUTs (Look-Up Tables)</strong>. The 4 input pins on the left (<strong>
+            I0, I1, I2, I3
+          </strong>) read live 0V (OFF) or 5V (ON) signals from your circuit.
+          Those 4 bits form a 4-bit address (0000 to 1111) that looks up the
+          output in the FPGA's truth table and immediately drives the output
+          pins on the right (<strong>Y0, Y1</strong>) to control LEDs, 7-segment
+          displays, or other chips.
         </p>
       </div>
     </section>
@@ -6442,23 +6660,31 @@ endmodule`;
         <button
           class="prof-btn"
           class:active={glossaryFilter === "all"}
-          on:click={() => (glossaryFilter = "all")}>ALL</button
+          on:click={() => (glossaryFilter = "all")}
         >
+          ALL
+        </button>
         <button
           class="prof-btn"
           class:active={glossaryFilter === "analog"}
-          on:click={() => (glossaryFilter = "analog")}>ANALOG</button
+          on:click={() => (glossaryFilter = "analog")}
         >
+          ANALOG
+        </button>
         <button
           class="prof-btn"
           class:active={glossaryFilter === "digital"}
-          on:click={() => (glossaryFilter = "digital")}>DIGITAL</button
+          on:click={() => (glossaryFilter = "digital")}
         >
+          DIGITAL
+        </button>
         <button
           class="prof-btn"
           class:active={glossaryFilter === "chips"}
-          on:click={() => (glossaryFilter = "chips")}>CHIPS</button
+          on:click={() => (glossaryFilter = "chips")}
         >
+          CHIPS
+        </button>
       </div>
       <input
         class="glossary-search"
@@ -6498,9 +6724,9 @@ endmodule`;
           {/if}
           <div class="glossary-pins">
             {#each item.pins as pin}
-              <span class="pin-chip"
-                ><strong>{pin.label}</strong>: {pin.description}</span
-              >
+              <span class="pin-chip">
+                <strong>{pin.label}</strong>: {pin.description}
+              </span>
             {/each}
           </div>
         </div>
@@ -6523,8 +6749,8 @@ endmodule`;
       </p>
       <p>
         Start with the <strong>Simple LED</strong> preset on the Home screen, or
-        run the <strong>Guided Tutorial</strong> to walk through Ohm's law,
-        transistors, FPGA lookup tables, and memory latches.
+        run the <strong>Guided Tutorial</strong> to walk through Ohm's law, transistors,
+        FPGA lookup tables, and memory latches.
       </p>
       <div class="formula-grid">
         <div class="formula-box">
@@ -6542,16 +6768,21 @@ endmodule`;
         <button
           class="action-pill fpga-pill"
           on:click={() => (activeSubpage = "circuit")}
-          >START BUILDING</button
         >
+          START BUILDING
+        </button>
         <button
           class="action-pill ic-pill"
-          on:click={() => (activeSubpage = "home")}>BACK TO HOME</button
+          on:click={() => (activeSubpage = "home")}
         >
+          BACK TO HOME
+        </button>
         <button
           class="action-pill ic-pill"
-          on:click={() => (activeSubpage = "glossary")}>READ GLOSSARY</button
+          on:click={() => (activeSubpage = "glossary")}
         >
+          READ GLOSSARY
+        </button>
       </div>
     </section>
   </main>
@@ -8376,224 +8607,224 @@ endmodule`;
     }
 
     .labs-page {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 36px 24px 64px;
-    background: var(--bg-canvas);
-    color: var(--ink);
-  }
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 36px 24px 64px;
+      background: var(--bg-canvas);
+      color: var(--ink);
+    }
 
-  .labs-container {
-    max-width: 920px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-  }
+    .labs-container {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
 
-  .labs-header h1 {
-    margin: 0 0 6px;
-    font-size: 28px;
-    font-weight: 700;
-    color: var(--ink);
-  }
+    .labs-header h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--ink);
+    }
 
-  .labs-header p {
-    margin: 0;
-    font-size: 14px;
-    color: var(--ink-muted);
-  }
+    .labs-header p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
 
-  .labs-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 16px;
-  }
+    .labs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
 
-  .lab-card {
-    background: var(--bg-panel);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
+    .lab-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
 
-  .lab-card h2 {
-    margin: 0;
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--ink);
-  }
+    .lab-card h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+    }
 
-  .lab-card p {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.45;
-    color: var(--ink-muted);
-    flex: 1;
-  }
+    .lab-card p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      flex: 1;
+    }
 
-  .lab-launch-btn {
-    align-self: flex-start;
-    margin-top: 6px;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 8px 14px;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink);
-    cursor: pointer;
-  }
+    .lab-launch-btn {
+      align-self: flex-start;
+      margin-top: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+    }
 
-  .lab-launch-btn:hover {
-    border-color: var(--blue);
-    color: var(--blue);
-  }
+    .lab-launch-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
 
-  .lab-launch-btn.primary {
-    background: var(--blue);
-    border-color: var(--blue);
-    color: #ffffff;
-  }
+    .lab-launch-btn.primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
 
-  .lab-launch-btn.primary:hover {
-    filter: brightness(1.08);
-    color: #ffffff;
-  }
+    .lab-launch-btn.primary:hover {
+      filter: brightness(1.08);
+      color: #ffffff;
+    }
 
-  .home-page {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 32px 20px;
-    background: var(--bg-canvas);
-    color: var(--ink);
-  }
+    .home-page {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+      background: var(--bg-canvas);
+      color: var(--ink);
+    }
 
-  .home-center {
-    width: 100%;
-    max-width: 520px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 14px;
-  }
+    .home-center {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
 
-  .home-hero-svg {
-    width: 280px;
-    height: auto;
-    margin-bottom: 4px;
-  }
+    .home-hero-svg {
+      width: 280px;
+      height: auto;
+      margin-bottom: 4px;
+    }
 
-  .home-title {
-    margin: 0;
-    font-size: 32px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-  }
+    .home-title {
+      margin: 0;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
 
-  .home-subtitle {
-    margin: -6px 0 4px;
-    font-size: 14px;
-    color: var(--ink-muted);
-  }
+    .home-subtitle {
+      margin: -6px 0 4px;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
 
-  .home-cta-row {
-    display: flex;
-    gap: 10px;
-    width: 100%;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
+    .home-cta-row {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
 
-  .home-primary-btn {
-    background: var(--blue);
-    color: #ffffff;
-    border: none;
-    border-radius: 8px;
-    padding: 10px 24px;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-  }
+    .home-primary-btn {
+      background: var(--blue);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 24px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
 
-  .home-primary-btn:hover {
-    filter: brightness(1.08);
-  }
+    .home-primary-btn:hover {
+      filter: brightness(1.08);
+    }
 
-  .home-secondary-btn {
-    background: var(--bg-panel);
-    color: var(--ink);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 18px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-  }
+    .home-secondary-btn {
+      background: var(--bg-panel);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
 
-  .home-secondary-btn:hover {
-    border-color: var(--blue);
-    color: var(--blue);
-  }
+    .home-secondary-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
 
-  .home-tutorial-btn {
-    background: var(--peach-banner);
-    color: var(--ink);
-    border: 1px solid var(--peach-border);
-    border-radius: 8px;
-    padding: 10px 18px;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-  }
+    .home-tutorial-btn {
+      background: var(--peach-banner);
+      color: var(--ink);
+      border: 1px solid var(--peach-border);
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
 
-  .home-tutorial-btn:hover {
-    background: var(--peach-hover);
-  }
+    .home-tutorial-btn:hover {
+      background: var(--peach-hover);
+    }
 
-  .home-quick-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 4px;
-  }
+    .home-quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
 
-  .home-chip {
-    background: var(--bg-panel);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 6px 14px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-muted);
-    cursor: pointer;
-  }
+    .home-chip {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
 
-  .home-chip:hover {
-    border-color: var(--blue);
-    color: var(--blue);
-  }
+    .home-chip:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
 
-  .home-footer-desc {
-    margin: 8px 0 0;
-    max-width: 440px;
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--ink-subtle);
-  }
+    .home-footer-desc {
+      margin: 8px 0 0;
+      max-width: 440px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--ink-subtle);
+    }
 
-  .about-page {
+    .about-page {
       padding: 12px;
       height: auto;
       min-height: calc(100vh - 50px);
