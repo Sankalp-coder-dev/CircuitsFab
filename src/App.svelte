@@ -1811,10 +1811,20 @@ endmodule`;
           on:click={() => {
             activeSubpage = "circuit";
             showTutorialBar = false;
-            showLabsMenu = false;
           }}
         >
           CIRCUIT
+        </button>
+
+        <button
+          class="subpage-btn"
+          class:active={activeSubpage === "circuit" && showTutorialBar}
+          on:click={() => {
+            startTutorial(TUTORIALS[0]);
+            activeSubpage = "circuit";
+          }}
+        >
+          TUTORIAL
         </button>
 
         <button
@@ -1824,24 +1834,13 @@ endmodule`;
             activeSubpage === "ide" ||
             activeSubpage === "stress" ||
             activeSubpage === "glossary" ||
-            showTutorialBar}
+            activeSubpage === "about"}
           on:click={() => (activeSubpage = "labs")}
         >
           LABS
           {#if blownCount > 0}
             <span class="alert-dot">{blownCount}</span>
           {/if}
-        </button>
-
-        <button
-          class="subpage-btn"
-          class:active={activeSubpage === "about"}
-          on:click={() => {
-            activeSubpage = "about";
-            showLabsMenu = false;
-          }}
-        >
-          ABOUT
         </button>
       </nav>
     {/if}
@@ -2112,7 +2111,7 @@ endmodule`;
 
       <h1 class="home-title">CircuitFab</h1>
       <p class="home-subtitle">
-        Build circuits, wire parts, and see live physics &amp; 3D PCBs
+        Analog circuits, digital logic, and 3D PCBs in the browser.
       </p>
 
       <div class="home-cta-row">
@@ -2178,9 +2177,9 @@ endmodule`;
       </div>
 
       <p class="home-footer-desc">
-        CircuitFab is a browser-based electronics lab where you can wire analog
-        parts, microcontrollers, and FPGAs on one board. Watch real-time
-        voltages, currents, and 3D PCBs update instantly without buying hardware.
+        Wire resistors, transistors, microcontrollers, and FPGA lookup tables on
+        one grid. Live nodal analysis updates voltages, currents, and the 3D
+        board as you edit.
       </p>
     </div>
   </main>
@@ -2190,16 +2189,16 @@ endmodule`;
   <main class="labs-page">
     <div class="labs-container">
       <div class="labs-header">
-        <h1>CircuitFab Labs</h1>
-        <p>Pick a workspace below to start experimenting.</p>
+        <h1>Labs</h1>
+        <p>Choose a workspace.</p>
       </div>
 
       <div class="labs-grid">
         <article class="lab-card">
           <h2>Circuit Board</h2>
           <p>
-            Build 2D schematics, wire components together, and inspect live
-            voltages, currents, and 3D PCBs.
+            2D schematic editor, live nodal solver, oscilloscope, and 3D PCB
+            view.
           </p>
           <button
             class="lab-launch-btn primary"
@@ -2208,15 +2207,15 @@ endmodule`;
               activeSubpage = "circuit";
             }}
           >
-            Open Circuit Board →
+            Open Board →
           </button>
         </article>
 
         <article class="lab-card">
           <h2>Guided Tutorial</h2>
           <p>
-            New to electronics? Follow step-by-step interactive lessons on the
-            canvas with live hints.
+            Five hands-on lessons: Ohm's law, NPN switches, FPGA adders, SR
+            latches, and Arduino pins.
           </p>
           <button
             class="lab-launch-btn"
@@ -2232,36 +2231,35 @@ endmodule`;
         <article class="lab-card">
           <h2>FPGA &amp; Chip Foundry</h2>
           <p>
-            Design programmable LUT4 digital logic truth tables, gate diagrams,
-            and custom DIP ICs.
+            Edit 4-input LUT truth tables, inspect gate diagrams, and package
+            custom DIP ICs.
           </p>
           <button
             class="lab-launch-btn"
             on:click={() => (activeSubpage = "fpga")}
           >
-            Open FPGA &amp; Chip →
+            Open Foundry →
           </button>
         </article>
 
         <article class="lab-card">
           <h2>Code IDE</h2>
           <p>
-            Write and compile simplified Arduino C/Assembly or Verilog HDL for
-            your board.
+            Simulated Arduino C and Verilog HDL editor wired to board pins.
           </p>
           <button
             class="lab-launch-btn"
             on:click={() => (activeSubpage = "ide")}
           >
-            Open Code IDE →
+            Open IDE →
           </button>
         </article>
 
         <article class="lab-card">
           <h2>Stress Lab {#if blownCount > 0}({blownCount} blown){/if}</h2>
           <p>
-            Test extreme temperatures (-40°C to +150°C), voltage surges, EMI
-            spikes, and component burnout limits.
+            Sweep temperature (-40°C to +150°C), voltage surges, and EMI to test
+            component failure limits.
           </p>
           <button
             class="lab-launch-btn"
@@ -2272,17 +2270,24 @@ endmodule`;
         </article>
 
         <article class="lab-card">
-          <h2>Electronics Glossary</h2>
+          <h2>Glossary &amp; About</h2>
           <p>
-            Plain-English guide to every resistor, capacitor, diode, transistor,
-            and chip in CircuitFab.
+            Component reference notes, Ohm's law formulas, and project overview.
           </p>
-          <button
-            class="lab-launch-btn"
-            on:click={() => (activeSubpage = "glossary")}
-          >
-            Open Glossary →
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button
+              class="lab-launch-btn"
+              on:click={() => (activeSubpage = "glossary")}
+            >
+              Glossary →
+            </button>
+            <button
+              class="lab-launch-btn"
+              on:click={() => (activeSubpage = "about")}
+            >
+              About →
+            </button>
+          </div>
         </article>
       </div>
     </div>
@@ -3258,7 +3263,7 @@ endmodule`;
                     >
                     <span>
                       {tutorialCompleted
-                        ? "Great job! Pick the next lesson above or experiment freely on the board."
+                        ? "Lesson complete. Continue to the next lesson or edit the circuit."
                         : curStep?.instruction}
                     </span>
                   </div>
@@ -6519,15 +6524,14 @@ endmodule`;
     <section class="about-card">
       <h1>About CircuitFab</h1>
       <p>
-        CircuitFab is a free, browser-based electronics lab for learning how
-        circuits work without buying parts or installing software. Drop parts on
-        the grid, wire pins together, and watch live voltages, currents, and the
-        3D PCB update in real time.
+        CircuitFab is a browser-based circuit simulator combining analog nodal
+        analysis, digital logic, simulated Arduino/Verilog code, and a 3D PCB
+        viewer on a single canvas.
       </p>
       <p>
-        <strong>New to circuits?</strong> Start with the
-        <strong>Simple LED</strong> starter on the Home screen, or click
-        <strong>Guided Tutorial</strong> to learn step by step.
+        Start with the <strong>Simple LED</strong> preset on the Home screen, or
+        run the <strong>Guided Tutorial</strong> to walk through Ohm's law,
+        transistors, FPGA lookup tables, and memory latches.
       </p>
       <div class="formula-grid">
         <div class="formula-box">
