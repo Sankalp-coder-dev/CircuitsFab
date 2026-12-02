@@ -822,4 +822,102 @@ export const TUTORIALS: GuidedTutorial[] = [
       },
     ],
   },
+  {
+    id: 'tut-memory',
+    label: '4. DIGITAL MEMORY',
+    tooltip: 'Learn how computers store 1 bit of memory (0 or 1) using an SR Latch',
+    initialComponents: [
+      { id: 'SET', type: 'LOGIC_IN', label: 'SET', x: 7, y: 8, rotation: 0, value: 1, switchClosed: false, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
+      { id: 'RST', type: 'LOGIC_IN', label: 'RST', x: 7, y: 14, rotation: 0, value: 1, switchClosed: false, color: '#C74440', pinVoltages: {}, branchCurrent: 0, power: 0 },
+      { id: 'LAT1', type: 'SR_LATCH', label: 'LATCH', x: 15, y: 11, rotation: 0, value: 0, color: '#6042A6', pinVoltages: {}, branchCurrent: 0, power: 0 },
+      { id: 'LEDQ', type: 'LED', label: 'Q_LED', x: 23, y: 10, rotation: 0, value: 1.8, color: '#388C46', probed: true, pinVoltages: {}, branchCurrent: 0, power: 0 },
+      { id: 'GND1', type: 'GND', label: 'GND', x: 23, y: 15, rotation: 0, value: 0, color: '#1F2328', pinVoltages: {}, branchCurrent: 0, power: 0 },
+    ],
+    initialWires: [
+      { id: 'tm1', fromCompId: 'SET', fromPinId: 'OUT', toCompId: 'LAT1', toPinId: 'S', voltage: 0, current: 0 },
+      { id: 'tm2', fromCompId: 'RST', fromPinId: 'OUT', toCompId: 'LAT1', toPinId: 'R', voltage: 0, current: 0 },
+      { id: 'tm3', fromCompId: 'LEDQ', fromPinId: 'K', toCompId: 'GND1', toPinId: 'GND', voltage: 0, current: 0 },
+    ],
+    steps: [
+      {
+        badge: 'STEP 1/2: WIRE Q OUTPUT → LED',
+        instruction: 'Drag from the Q pin on LATCH to the + (Anode) pin on Q_LED so we can see the stored bit.',
+        targetCompId: 'LAT1',
+        targetPinId: 'Q',
+        toCompId: 'LEDQ',
+        toPinId: 'A',
+        check: (_c, wires) =>
+          wires.some(
+            (w) =>
+              (w.fromCompId === 'LAT1' && w.toCompId === 'LEDQ') ||
+              (w.fromCompId === 'LEDQ' && w.toCompId === 'LAT1')
+          ),
+        autoDo: (comps, wires) => ({
+          components: comps,
+          wires: connectPins(wires, 'LAT1', 'Q', 'LEDQ', 'A'),
+        }),
+      },
+      {
+        badge: 'STEP 2/2: LATCH A "1" IN MEMORY',
+        instruction: 'Click SET on the canvas to turn it ON (5V), then click it OFF again—notice Q_LED stays lit! That is 1 bit of RAM.',
+        targetCompId: 'SET',
+        check: (comps) => {
+          const lat = comps.find((c) => c.id === 'LAT1');
+          const set = comps.find((c) => c.id === 'SET');
+          return (lat?.pinVoltages?.['Q'] ?? 0) > 2.5 || Boolean(set?.switchClosed);
+        },
+        autoDo: (comps, wires) => ({
+          components: comps.map((c) => (c.id === 'SET' ? { ...c, switchClosed: true } : c)),
+          wires,
+        }),
+      },
+    ],
+  },
+  {
+    id: 'tut-code',
+    label: '5. CODE SIMULATION',
+    tooltip: 'See how software code (Arduino C) controls real hardware voltages on the board',
+    initialComponents: [
+      { id: 'U1', type: 'ARDUINO', label: 'UNO', x: 8, y: 11, rotation: 0, value: 1.5, param2: 50, color: '#008184', pinVoltages: {}, branchCurrent: 0, power: 0 },
+      { id: 'R1', type: 'R', label: 'R1', x: 17, y: 11, rotation: 0, value: 220, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
+      { id: 'LED1', type: 'LED', label: 'LED1', x: 23, y: 11, rotation: 0, value: 1.8, color: '#2D70B3', probed: true, pinVoltages: {}, branchCurrent: 0, power: 0 },
+    ],
+    initialWires: [
+      { id: 'tc1', fromCompId: 'R1', fromPinId: 'B', toCompId: 'LED1', toPinId: 'A', voltage: 0, current: 0 },
+      { id: 'tc2', fromCompId: 'LED1', fromPinId: 'K', toCompId: 'U1', toPinId: 'GND', voltage: 0, current: 0 },
+    ],
+    steps: [
+      {
+        badge: 'STEP 1/2: WIRE PIN D13 → R1',
+        instruction: 'Drag from pin D13 on UNO to the left pin of R1. Pin D13 is controlled by Arduino code!',
+        targetCompId: 'U1',
+        targetPinId: 'D13',
+        toCompId: 'R1',
+        toPinId: 'A',
+        check: (_c, wires) =>
+          wires.some(
+            (w) =>
+              (w.fromCompId === 'U1' && w.fromPinId === 'D13' && w.toCompId === 'R1') ||
+              (w.toCompId === 'U1' && w.toPinId === 'D13' && w.fromCompId === 'R1')
+          ),
+        autoDo: (comps, wires) => ({
+          components: comps,
+          wires: connectPins(wires, 'U1', 'D13', 'R1', 'A'),
+        }),
+      },
+      {
+        badge: 'STEP 2/2: CHANGE BLINK SPEED',
+        instruction: 'Slide UNO frequency up to 4Hz in the left panel (or open LABS → Code IDE to edit the C code directly).',
+        targetCompId: 'U1',
+        check: (comps) => {
+          const u1 = comps.find((c) => c.id === 'U1');
+          return (u1?.value ?? 1.5) >= 3.5;
+        },
+        autoDo: (comps, wires) => ({
+          components: comps.map((c) => (c.id === 'U1' ? { ...c, value: 4 } : c)),
+          wires,
+        }),
+      },
+    ],
+  },
 ];

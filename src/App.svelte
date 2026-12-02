@@ -7075,7 +7075,7 @@ endmodule`;
   }
 
   .canvas-top-bar.shifted-down {
-    top: 108px;
+    top: 128px;
   }
 
   .canvas-top-pills {
