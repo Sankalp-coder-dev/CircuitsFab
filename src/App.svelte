@@ -1811,20 +1811,10 @@ endmodule`;
           on:click={() => {
             activeSubpage = "circuit";
             showTutorialBar = false;
+            showLabsMenu = false;
           }}
         >
           CIRCUIT
-        </button>
-
-        <button
-          class="subpage-btn"
-          class:active={activeSubpage === "circuit" && showTutorialBar}
-          on:click={() => {
-            startTutorial(TUTORIALS[0]);
-            activeSubpage = "circuit";
-          }}
-        >
-          TUTORIAL
         </button>
 
         <button
@@ -1834,13 +1824,24 @@ endmodule`;
             activeSubpage === "ide" ||
             activeSubpage === "stress" ||
             activeSubpage === "glossary" ||
-            activeSubpage === "about"}
+            showTutorialBar}
           on:click={() => (activeSubpage = "labs")}
         >
           LABS
           {#if blownCount > 0}
             <span class="alert-dot">{blownCount}</span>
           {/if}
+        </button>
+
+        <button
+          class="subpage-btn"
+          class:active={activeSubpage === "about"}
+          on:click={() => {
+            activeSubpage = "about";
+            showLabsMenu = false;
+          }}
+        >
+          ABOUT
         </button>
       </nav>
     {/if}
@@ -2270,24 +2271,16 @@ endmodule`;
         </article>
 
         <article class="lab-card">
-          <h2>Glossary &amp; About</h2>
+          <h2>Glossary</h2>
           <p>
-            Component reference notes, Ohm's law formulas, and project overview.
+            Reference notes and formulas for every component in the library.
           </p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button
-              class="lab-launch-btn"
-              on:click={() => (activeSubpage = "glossary")}
-            >
-              Glossary →
-            </button>
-            <button
-              class="lab-launch-btn"
-              on:click={() => (activeSubpage = "about")}
-            >
-              About →
-            </button>
-          </div>
+          <button
+            class="lab-launch-btn"
+            on:click={() => (activeSubpage = "glossary")}
+          >
+            Open Glossary →
+          </button>
         </article>
       </div>
     </div>
