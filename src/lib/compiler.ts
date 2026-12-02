@@ -126,21 +126,46 @@ export function validateSourceSyntax(source: string, kind: 'avr' | 'verilog'): s
   }
   let parens = 0;
   let braces = 0;
+  let brackets = 0;
   for (const ch of stripped) {
     if (ch === '(') parens++;
     else if (ch === ')') parens--;
     else if (ch === '{') braces++;
     else if (ch === '}') braces--;
+    else if (ch === '[') brackets++;
+    else if (ch === ']') brackets--;
     if (parens < 0) return 'Unexpected closing parenthesis ")"';
     if (braces < 0) return 'Unexpected closing brace "}"';
+    if (brackets < 0) return 'Unexpected closing bracket "]"';
   }
   if (parens !== 0) return 'Unclosed parenthesis "("';
   if (braces !== 0) return 'Unclosed brace "{"';
-  if (kind === 'avr' && !/\bloop\s*\(/.test(stripped)) {
-    return 'Missing required void loop() function';
+  if (brackets !== 0) return 'Unclosed bracket "["';
+  if (kind === 'avr') {
+    if (!/\bloop\s*\(/.test(stripped)) {
+      return 'Missing required void loop() function';
+    }
+    const lines = stripped.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].trim();
+      if (!t || t.startsWith('#') || t === '{' || t === '}' || t.endsWith(';') || t.endsWith('{') || t.endsWith('}') || t.endsWith(':')) {
+        continue;
+      }
+      if (/^(if|else|for|while|switch)\b/.test(t) && t.endsWith(')')) continue;
+      return `Syntax error on line ${i + 1}: missing ";" or invalid statement "${t.slice(0, 32)}"`;
+    }
   }
-  if (kind === 'verilog' && (!/\bmodule\b/.test(stripped) || !/\bendmodule\b/.test(stripped))) {
-    return 'Missing module ... endmodule block';
+  if (kind === 'verilog') {
+    if (!/\bmodule\b/.test(stripped) || !/\bendmodule\b/.test(stripped)) {
+      return 'Missing module ... endmodule block';
+    }
+    const lines = stripped.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].trim();
+      if (/^(assign|wire|reg|localparam|parameter)\b/.test(t) && !t.endsWith(';')) {
+        return `Verilog syntax error on line ${i + 1}: missing ";"`;
+      }
+    }
   }
   return null;
 }
