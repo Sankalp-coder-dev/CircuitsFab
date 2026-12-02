@@ -85,6 +85,7 @@
 
   let activeSubpage: AppSubpage = "home";
   let hasSavedDesign = false;
+  let showLabsMenu = false;
 
   let components: CircuitComponent[] = [];
   let wires: Wire[] = [];
@@ -1802,133 +1803,102 @@ endmodule`;
       CircuitFab
     </div>
 
-    <nav class="subpage-nav">
-      <button
-        class="subpage-btn"
-        class:active={activeSubpage === "circuit" && !showTutorialBar}
-        on:click={() => {
-          activeSubpage = "circuit";
-          showTutorialBar = false;
-        }}
-        on:mouseenter={(e) =>
-          setHover(
-            e,
-            "CIRCUIT BOARD",
-            "Build 2D schematics, inspect chip drawings & open collapsible 3D PCB drawer",
-          )}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        CIRCUIT
-      </button>
-
-      <button
-        class="subpage-btn"
-        class:active={activeSubpage === "fpga"}
-        on:click={() => (activeSubpage = "fpga")}
-        on:mouseenter={(e) =>
-          setHover(
-            e,
-            "FPGA & CHIP FOUNDRY",
-            "Design FPGA LUT4 digital logic truth tables, gate diagrams & custom DIP ICs",
-          )}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        FPGA & CHIP
-      </button>
-
-      <button
-        class="subpage-btn"
-        class:active={activeSubpage === "ide"}
-        on:click={() => (activeSubpage = "ide")}
-        on:mouseenter={(e) =>
-          setHover(
-            e,
-            "LOW-LEVEL CODE IDE",
-            "Write & compile AVR C/Assembly for Arduino Uno or Verilog HDL for FPGA",
-          )}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        CODE IDE
-      </button>
-
-      <button
-        class="subpage-btn"
-        class:active={activeSubpage === "stress"}
-        on:click={() => (activeSubpage = "stress")}
-        on:mouseenter={(e) =>
-          setHover(
-            e,
-            "STRESS LAB",
-            "Simulate extreme temperatures (-40°C..+150°C), voltage surges, EMI spikes & component burnout",
-          )}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        STRESS LAB
-        {#if blownCount > 0}
-          <span class="alert-dot">{blownCount}</span>
-        {/if}
-      </button>
-
-      <button
-        class="subpage-btn tut-nav-btn"
-        class:active={showTutorialBar}
-        on:click={() => {
-          if (!showTutorialBar) {
-            startTutorial(TUTORIALS[0]);
-          } else {
+    {#if activeSubpage !== "home"}
+      <nav class="subpage-nav" aria-label="Primary navigation">
+        <button
+          class="subpage-btn"
+          class:active={activeSubpage === "circuit" && !showTutorialBar}
+          on:click={() => {
+            activeSubpage = "circuit";
             showTutorialBar = false;
-          }
-        }}
-        on:mouseenter={(e) =>
-          setHover(
-            e,
-            "INTERACTIVE GUIDED TUTORIAL",
-            "Step-by-step interactive canvas spotlight lessons with 1-click Auto-Step helper",
-          )}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        TUTORIAL
-      </button>
+            showLabsMenu = false;
+          }}
+        >
+          CIRCUIT
+        </button>
 
-      <button
-        class="subpage-btn"
-        class:active={activeSubpage === "glossary"}
-        on:click={() => (activeSubpage = "glossary")}
-        on:mouseenter={(e) =>
-          setHover(
-            e,
-            "ELECTRONICS GLOSSARY",
-            "Plain-English guide to every component, FPGA, and chip",
-          )}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        GLOSSARY
-      </button>
+        <div class="labs-dropdown-wrap">
+          <button
+            class="subpage-btn"
+            class:active={activeSubpage === "fpga" ||
+              activeSubpage === "ide" ||
+              activeSubpage === "stress" ||
+              activeSubpage === "glossary" ||
+              showTutorialBar}
+            on:click={() => (showLabsMenu = !showLabsMenu)}
+          >
+            LABS ▾
+            {#if blownCount > 0}
+              <span class="alert-dot">{blownCount}</span>
+            {/if}
+          </button>
+          {#if showLabsMenu}
+            <div class="labs-dropdown" role="menu">
+              <button
+                class="labs-item"
+                on:click={() => {
+                  startTutorial(TUTORIALS[0]);
+                  activeSubpage = "circuit";
+                  showLabsMenu = false;
+                }}
+              >
+                Guided Tutorial
+              </button>
+              <button
+                class="labs-item"
+                on:click={() => {
+                  activeSubpage = "fpga";
+                  showLabsMenu = false;
+                }}
+              >
+                FPGA &amp; Chip Foundry
+              </button>
+              <button
+                class="labs-item"
+                on:click={() => {
+                  activeSubpage = "ide";
+                  showLabsMenu = false;
+                }}
+              >
+                Code IDE
+              </button>
+              <button
+                class="labs-item"
+                on:click={() => {
+                  activeSubpage = "stress";
+                  showLabsMenu = false;
+                }}
+              >
+                Stress Lab {#if blownCount > 0}({blownCount}){/if}
+              </button>
+              <button
+                class="labs-item"
+                on:click={() => {
+                  activeSubpage = "glossary";
+                  showLabsMenu = false;
+                }}
+              >
+                Glossary
+              </button>
+            </div>
+          {/if}
+        </div>
 
-      <button
-        class="subpage-btn"
-        class:active={activeSubpage === "about"}
-        on:click={() => (activeSubpage = "about")}
-        on:mouseenter={(e) =>
-          setHover(
-            e,
-            "ABOUT CIRCUITFAB",
-            "What this site is and how it helps you learn electronics",
-          )}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        ABOUT
-      </button>
-    </nav>
+        <button
+          class="subpage-btn"
+          class:active={activeSubpage === "about"}
+          on:click={() => {
+            activeSubpage = "about";
+            showLabsMenu = false;
+          }}
+        >
+          ABOUT
+        </button>
+      </nav>
+    {/if}
   </div>
 
+  {#if activeSubpage !== "home"}
   <div class="banner-right">
     <select
       class="preset-select mode-select"
@@ -2141,6 +2111,16 @@ endmodule`;
       ✕
     </button>
   </div>
+  {:else}
+    <div class="banner-right">
+      <button
+        class="subpage-btn"
+        on:click={() => (activeSubpage = "about")}
+      >
+        ABOUT
+      </button>
+    </div>
+  {/if}
 </header>
 
 <!-- =========================================================================
@@ -2149,12 +2129,40 @@ endmodule`;
 {#if activeSubpage === "home"}
   <main class="home-page">
     <div class="home-center">
-      <div class="home-brand">
-        <span class="home-logo-mark" aria-hidden="true">CF</span>
-        <h1>CircuitFab</h1>
-      </div>
+      <!-- Visual schematic hero -->
+      <svg
+        class="home-hero-svg"
+        viewBox="0 0 320 110"
+        fill="none"
+        aria-hidden="true"
+      >
+        <rect x="8" y="8" width="304" height="94" rx="12" fill="#FFFFFF" stroke="#D8DEE4" stroke-width="1.5" />
+        <!-- 5V Source -->
+        <circle cx="58" cy="55" r="18" fill="#FFD8BE" stroke="#E5B290" stroke-width="1.5" />
+        <text x="58" y="59" text-anchor="middle" fill="#1F2328" font-size="11" font-weight="700">5V</text>
+        <!-- Wire to Resistor -->
+        <line x1="76" y1="55" x2="112" y2="55" stroke="#2D70B3" stroke-width="2.5" stroke-linecap="round" />
+        <!-- Resistor -->
+        <rect x="112" y="45" width="46" height="20" rx="4" fill="#F4F5F7" stroke="#57606A" stroke-width="1.5" />
+        <line x1="122" y1="45" x2="122" y2="65" stroke="#C74440" stroke-width="2.5" />
+        <line x1="132" y1="45" x2="132" y2="65" stroke="#FA7E19" stroke-width="2.5" />
+        <line x1="146" y1="45" x2="146" y2="65" stroke="#388C46" stroke-width="2.5" />
+        <!-- Wire to LED -->
+        <line x1="158" y1="55" x2="196" y2="55" stroke="#2D70B3" stroke-width="2.5" stroke-linecap="round" />
+        <!-- Glowing LED -->
+        <circle cx="216" cy="55" r="22" fill="#388C46" fill-opacity="0.14" />
+        <circle cx="216" cy="55" r="14" fill="#388C46" stroke="#1F2328" stroke-width="1.5" />
+        <circle cx="212" cy="51" r="3.5" fill="#FFFFFF" fill-opacity="0.7" />
+        <!-- Ground -->
+        <line x1="230" y1="55" x2="264" y2="55" stroke="#57606A" stroke-width="2" />
+        <line x1="264" y1="45" x2="264" y2="65" stroke="#1F2328" stroke-width="2" />
+        <line x1="270" y1="49" x2="270" y2="61" stroke="#1F2328" stroke-width="2" />
+        <line x1="276" y1="52" x2="276" y2="58" stroke="#1F2328" stroke-width="2" />
+      </svg>
+
+      <h1 class="home-title">CircuitFab</h1>
       <p class="home-subtitle">
-        Interactive browser circuit lab &amp; 3D PCB simulator
+        Build circuits, wire parts, and see live physics &amp; 3D PCBs
       </p>
 
       <div class="home-cta-row">
@@ -2168,86 +2176,56 @@ endmodule`;
           class="home-secondary-btn"
           on:click={() => importFileInput?.click()}
         >
-          Import Design (.stl / .json)
+          Import Design
+        </button>
+        <button
+          class="home-tutorial-btn"
+          on:click={() => {
+            startTutorial(TUTORIALS[0]);
+            activeSubpage = "circuit";
+          }}
+        >
+          Guided Tutorial
         </button>
       </div>
 
-      <section class="home-box" aria-label="Saved and starter designs">
-        <div class="home-box-header">
-          <span>Saved &amp; Starter Designs</span>
-          <button
-            class="home-link-btn"
-            on:click={() => {
-              startTutorial();
-              activeSubpage = "circuit";
-            }}
-          >
-            Guided Tutorial →
-          </button>
-        </div>
-
+      <div class="home-quick-row" aria-label="Quick start circuits">
         {#if hasSavedDesign}
           <button
-            class="home-design-row"
+            class="home-chip"
             on:click={() => (activeSubpage = "circuit")}
           >
-            <span class="home-design-name">Last Auto-Saved Board</span>
-            <span class="home-design-meta">
-              {components.length} parts &middot; {wires.length} wires
-            </span>
+            Resume Saved ({components.length} parts)
           </button>
-        {:else}
-          <p class="home-empty-note">
-            No saved designs yet. Start from a blank board, import a file, or
-            pick a starter below:
-          </p>
         {/if}
-
-        <div class="home-starter-grid">
-          <button
-            class="home-starter-btn"
-            on:click={() => {
-              loadPresetById("led-basic");
-              activeSubpage = "circuit";
-            }}
-          >
-            <span class="home-starter-title">Simple LED</span>
-            <span class="home-starter-desc">5V + Resistor + LED</span>
-          </button>
-          <button
-            class="home-starter-btn"
-            on:click={() => {
-              loadPresetById("arduino-npn");
-              activeSubpage = "circuit";
-            }}
-          >
-            <span class="home-starter-title">Arduino + NPN</span>
-            <span class="home-starter-desc">Microcontroller driver</span>
-          </button>
-          <button
-            class="home-starter-btn"
-            on:click={() => {
-              loadPresetById("timer-555");
-              activeSubpage = "circuit";
-            }}
-          >
-            <span class="home-starter-title">555 Blinker</span>
-            <span class="home-starter-desc">Oscillator &amp; waveform</span>
-          </button>
-        </div>
-      </section>
-
-      <div class="home-steps-strip" aria-label="How it works">
-        <span><strong>1.</strong> Pick a part</span>
-        <span class="home-dot">&middot;</span>
-        <span><strong>2.</strong> Drag between pins to wire</span>
-        <span class="home-dot">&middot;</span>
-        <span><strong>3.</strong> Watch live voltage &amp; 3D PCB</span>
+        <button
+          class="home-chip"
+          on:click={() => {
+            loadPresetById("led-basic");
+            activeSubpage = "circuit";
+          }}
+        >
+          Simple LED
+        </button>
+        <button
+          class="home-chip"
+          on:click={() => {
+            loadPresetById("arduino-npn");
+            activeSubpage = "circuit";
+          }}
+        >
+          Arduino + NPN
+        </button>
+        <button
+          class="home-chip"
+          on:click={() => {
+            loadPresetById("timer-555");
+            activeSubpage = "circuit";
+          }}
+        >
+          555 Blinker
+        </button>
       </div>
-
-      <p class="home-disclaimer">
-        Educational electronics simulator. Verify real hardware before building.
-      </p>
     </div>
   </main>
 {/if}
@@ -7816,6 +7794,42 @@ endmodule`;
     background-color: #f0f2f5;
   }
 
+  .labs-dropdown-wrap {
+    position: relative;
+  }
+
+  .labs-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 190px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    z-index: 200;
+  }
+
+  .labs-item {
+    background: none;
+    border: none;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .labs-item:hover {
+    background: var(--bg-hover);
+    color: var(--blue);
+  }
+
   .home-page {
     flex: 1;
     min-height: 0;
@@ -7824,52 +7838,38 @@ endmodule`;
     align-items: center;
     justify-content: center;
     padding: 32px 20px;
-    background: #0d1117;
-    color: #e6edf3;
+    background: var(--bg-canvas);
+    color: var(--ink);
   }
 
   .home-center {
     width: 100%;
-    max-width: 560px;
+    max-width: 520px;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 16px;
+    gap: 14px;
   }
 
-  .home-brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  .home-hero-svg {
+    width: 280px;
+    height: auto;
+    margin-bottom: 4px;
   }
 
-  .home-logo-mark {
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-    background: #e6edf3;
-    color: #0d1117;
-    font-weight: 800;
-    font-size: 15px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    letter-spacing: -0.02em;
-  }
-
-  .home-brand h1 {
+  .home-title {
     margin: 0;
-    font-size: 28px;
+    font-size: 32px;
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: #f0f6fc;
+    color: var(--ink);
   }
 
   .home-subtitle {
     margin: -6px 0 4px;
-    font-size: 13px;
-    color: #8b949e;
+    font-size: 14px;
+    color: var(--ink-muted);
   }
 
   .home-cta-row {
@@ -7881,160 +7881,73 @@ endmodule`;
   }
 
   .home-primary-btn {
-    background: #58a6ff;
-    color: #0d1117;
+    background: var(--blue);
+    color: #ffffff;
     border: none;
     border-radius: 8px;
-    padding: 11px 28px;
+    padding: 10px 24px;
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    min-width: 190px;
   }
 
   .home-primary-btn:hover {
-    background: #79b8ff;
+    filter: brightness(1.08);
   }
 
   .home-secondary-btn {
-    background: #161b22;
-    color: #c9d1d9;
-    border: 1px solid #30363d;
+    background: var(--bg-panel);
+    color: var(--ink);
+    border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 11px 18px;
-    font-size: 13px;
+    padding: 10px 18px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
   }
 
   .home-secondary-btn:hover {
-    border-color: #58a6ff;
-    color: #f0f6fc;
+    border-color: var(--blue);
+    color: var(--blue);
   }
 
-  .home-box {
-    width: 100%;
-    background: #11161d;
-    border: 1px solid #21262d;
-    border-radius: 10px;
-    padding: 16px;
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .home-box-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 13px;
+  .home-tutorial-btn {
+    background: var(--peach-banner);
+    color: var(--ink);
+    border: 1px solid var(--peach-border);
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 14px;
     font-weight: 700;
-    color: #e6edf3;
-  }
-
-  .home-link-btn {
-    background: none;
-    border: none;
-    color: #58a6ff;
-    font-size: 12px;
-    font-weight: 600;
     cursor: pointer;
-    padding: 0;
   }
 
-  .home-link-btn:hover {
-    text-decoration: underline;
+  .home-tutorial-btn:hover {
+    background: var(--peach-hover);
   }
 
-  .home-empty-note {
-    margin: 0;
-    font-size: 12px;
-    color: #8b949e;
-  }
-
-  .home-design-row {
+  .home-quick-row {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    background: #161b22;
-    border: 1px solid #30363d;
-    border-radius: 7px;
-    padding: 10px 12px;
-    color: #e6edf3;
-    cursor: pointer;
-    font-size: 13px;
-  }
-
-  .home-design-row:hover {
-    border-color: #58a6ff;
-  }
-
-  .home-design-name {
-    font-weight: 600;
-  }
-
-  .home-design-meta {
-    font-size: 11px;
-    color: #8b949e;
-  }
-
-  .home-starter-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .home-starter-btn {
-    background: #161b22;
-    border: 1px solid #21262d;
-    border-radius: 7px;
-    padding: 10px;
-    text-align: left;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .home-starter-btn:hover {
-    border-color: #58a6ff;
-  }
-
-  .home-starter-title {
-    font-size: 12px;
-    font-weight: 700;
-    color: #e6edf3;
-  }
-
-  .home-starter-desc {
-    font-size: 11px;
-    color: #8b949e;
-  }
-
-  .home-steps-strip {
-    display: flex;
-    align-items: center;
-    justify-content: center;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 8px;
+    margin-top: 4px;
+  }
+
+  .home-chip {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 14px;
     font-size: 12px;
-    color: #8b949e;
+    font-weight: 600;
+    color: var(--ink-muted);
+    cursor: pointer;
   }
 
-  .home-steps-strip strong {
-    color: #c9d1d9;
-  }
-
-  .home-dot {
-    color: #30363d;
-  }
-
-  .home-disclaimer {
-    margin: 0;
-    font-size: 11px;
-    color: #6e7681;
+  .home-chip:hover {
+    border-color: var(--blue);
+    color: var(--blue);
   }
 
   .about-page {
@@ -8273,7 +8186,43 @@ endmodule`;
       grid-template-columns: 1fr;
     }
 
-    .home-page {
+    .labs-dropdown-wrap {
+    position: relative;
+  }
+
+  .labs-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 190px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    z-index: 200;
+  }
+
+  .labs-item {
+    background: none;
+    border: none;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .labs-item:hover {
+    background: var(--bg-hover);
+    color: var(--blue);
+  }
+
+  .home-page {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -8281,52 +8230,38 @@ endmodule`;
     align-items: center;
     justify-content: center;
     padding: 32px 20px;
-    background: #0d1117;
-    color: #e6edf3;
+    background: var(--bg-canvas);
+    color: var(--ink);
   }
 
   .home-center {
     width: 100%;
-    max-width: 560px;
+    max-width: 520px;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 16px;
+    gap: 14px;
   }
 
-  .home-brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  .home-hero-svg {
+    width: 280px;
+    height: auto;
+    margin-bottom: 4px;
   }
 
-  .home-logo-mark {
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-    background: #e6edf3;
-    color: #0d1117;
-    font-weight: 800;
-    font-size: 15px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    letter-spacing: -0.02em;
-  }
-
-  .home-brand h1 {
+  .home-title {
     margin: 0;
-    font-size: 28px;
+    font-size: 32px;
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: #f0f6fc;
+    color: var(--ink);
   }
 
   .home-subtitle {
     margin: -6px 0 4px;
-    font-size: 13px;
-    color: #8b949e;
+    font-size: 14px;
+    color: var(--ink-muted);
   }
 
   .home-cta-row {
@@ -8338,160 +8273,73 @@ endmodule`;
   }
 
   .home-primary-btn {
-    background: #58a6ff;
-    color: #0d1117;
+    background: var(--blue);
+    color: #ffffff;
     border: none;
     border-radius: 8px;
-    padding: 11px 28px;
+    padding: 10px 24px;
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    min-width: 190px;
   }
 
   .home-primary-btn:hover {
-    background: #79b8ff;
+    filter: brightness(1.08);
   }
 
   .home-secondary-btn {
-    background: #161b22;
-    color: #c9d1d9;
-    border: 1px solid #30363d;
+    background: var(--bg-panel);
+    color: var(--ink);
+    border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 11px 18px;
-    font-size: 13px;
+    padding: 10px 18px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
   }
 
   .home-secondary-btn:hover {
-    border-color: #58a6ff;
-    color: #f0f6fc;
+    border-color: var(--blue);
+    color: var(--blue);
   }
 
-  .home-box {
-    width: 100%;
-    background: #11161d;
-    border: 1px solid #21262d;
-    border-radius: 10px;
-    padding: 16px;
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .home-box-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 13px;
+  .home-tutorial-btn {
+    background: var(--peach-banner);
+    color: var(--ink);
+    border: 1px solid var(--peach-border);
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 14px;
     font-weight: 700;
-    color: #e6edf3;
-  }
-
-  .home-link-btn {
-    background: none;
-    border: none;
-    color: #58a6ff;
-    font-size: 12px;
-    font-weight: 600;
     cursor: pointer;
-    padding: 0;
   }
 
-  .home-link-btn:hover {
-    text-decoration: underline;
+  .home-tutorial-btn:hover {
+    background: var(--peach-hover);
   }
 
-  .home-empty-note {
-    margin: 0;
-    font-size: 12px;
-    color: #8b949e;
-  }
-
-  .home-design-row {
+  .home-quick-row {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    background: #161b22;
-    border: 1px solid #30363d;
-    border-radius: 7px;
-    padding: 10px 12px;
-    color: #e6edf3;
-    cursor: pointer;
-    font-size: 13px;
-  }
-
-  .home-design-row:hover {
-    border-color: #58a6ff;
-  }
-
-  .home-design-name {
-    font-weight: 600;
-  }
-
-  .home-design-meta {
-    font-size: 11px;
-    color: #8b949e;
-  }
-
-  .home-starter-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .home-starter-btn {
-    background: #161b22;
-    border: 1px solid #21262d;
-    border-radius: 7px;
-    padding: 10px;
-    text-align: left;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .home-starter-btn:hover {
-    border-color: #58a6ff;
-  }
-
-  .home-starter-title {
-    font-size: 12px;
-    font-weight: 700;
-    color: #e6edf3;
-  }
-
-  .home-starter-desc {
-    font-size: 11px;
-    color: #8b949e;
-  }
-
-  .home-steps-strip {
-    display: flex;
-    align-items: center;
-    justify-content: center;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 8px;
+    margin-top: 4px;
+  }
+
+  .home-chip {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 14px;
     font-size: 12px;
-    color: #8b949e;
+    font-weight: 600;
+    color: var(--ink-muted);
+    cursor: pointer;
   }
 
-  .home-steps-strip strong {
-    color: #c9d1d9;
-  }
-
-  .home-dot {
-    color: #30363d;
-  }
-
-  .home-disclaimer {
-    margin: 0;
-    font-size: 11px;
-    color: #6e7681;
+  .home-chip:hover {
+    border-color: var(--blue);
+    color: var(--blue);
   }
 
   .about-page {
