@@ -1883,6 +1883,7 @@ endmodule`;
       on:mousemove={moveHover}
       on:mouseleave={clearHover}
     >
+      <option value="" disabled>Presets…</option>
       {#each PRESETS as preset}
         <option value={preset.id}>{preset.label}</option>
       {/each}
@@ -3234,60 +3235,65 @@ endmodule`;
               </div>
 
               <div class="tut-dock-body">
-                <div class="step-dots">
-                  {#each activeTutorial.steps as _s, idx}
-                    <span
-                      class="step-dot"
-                      class:done={tutorialCompleted || idx < tutorialStepIdx}
-                      class:current={!tutorialCompleted &&
-                        idx === tutorialStepIdx}
-                    ></span>
-                  {/each}
+                <div class="tut-step-col">
+                  <div class="tut-concept-line">
+                    <span class="tut-concept-tag">CONCEPT</span>
+                    <span>{activeTutorial.tooltip}</span>
+                  </div>
+                  <div class="tut-step-text">
+                    <div class="step-dots">
+                      {#each activeTutorial.steps as _s, idx}
+                        <span
+                          class="step-dot"
+                          class:done={tutorialCompleted || idx < tutorialStepIdx}
+                          class:current={!tutorialCompleted &&
+                            idx === tutorialStepIdx}
+                        ></span>
+                      {/each}
+                    </div>
+                    <strong
+                      >{tutorialCompleted
+                        ? "LESSON COMPLETE"
+                        : curStep?.badge}</strong
+                    >
+                    <span>
+                      {tutorialCompleted
+                        ? "Great job! Pick the next lesson above or experiment freely on the board."
+                        : curStep?.instruction}
+                    </span>
+                  </div>
                 </div>
 
-                <div class="tut-step-text">
-                  <strong
-                    >{tutorialCompleted
-                      ? "✓ LESSON COMPLETE!"
-                      : curStep?.badge}</strong
+                <div class="tut-actions">
+                  <button
+                    class="tut-reset-btn"
+                    on:click={() => startTutorial(activeTutorial)}
                   >
-                  <span>
-                    {tutorialCompleted
-                      ? "Pick the next lesson tab above or keep experimenting on the board!"
-                      : curStep?.instruction}
-                  </span>
+                    RESET
+                  </button>
+                  {#if !tutorialCompleted}
+                    <button
+                      class="auto-step-btn"
+                      on:click={doCurrentTutorialStep}
+                    >
+                      DO STEP FOR ME
+                    </button>
+                  {:else}
+                    <button
+                      class="auto-step-btn"
+                      on:click={() => {
+                        const curIdx = TUTORIALS.findIndex(
+                          (t) => t.id === activeTutorial.id,
+                        );
+                        const nextTut =
+                          TUTORIALS[(curIdx + 1) % TUTORIALS.length];
+                        startTutorial(nextTut);
+                      }}
+                    >
+                      NEXT LESSON →
+                    </button>
+                  {/if}
                 </div>
-
-                {#if !tutorialCompleted}
-                  <button
-                    class="auto-step-btn"
-                    on:click={doCurrentTutorialStep}
-                    on:mouseenter={(e) =>
-                      setHover(
-                        e,
-                        "AUTO-COMPLETE STEP",
-                        "Watch CircuitFab perform this step automatically for you",
-                      )}
-                    on:mousemove={moveHover}
-                    on:mouseleave={clearHover}
-                  >
-                    DO STEP FOR ME
-                  </button>
-                {:else}
-                  <button
-                    class="auto-step-btn"
-                    on:click={() => {
-                      const curIdx = TUTORIALS.findIndex(
-                        (t) => t.id === activeTutorial.id,
-                      );
-                      const nextTut =
-                        TUTORIALS[(curIdx + 1) % TUTORIALS.length];
-                      startTutorial(nextTut);
-                    }}
-                  >
-                    NEXT LESSON →
-                  </button>
-                {/if}
               </div>
             </div>
           {/if}
@@ -6985,37 +6991,50 @@ endmodule`;
   /* GUIDED TUTORIAL DOCK AT TOP OF CANVAS */
   .tutorial-dock {
     position: absolute;
-    top: 10px;
-    left: 12px;
-    right: 12px;
+    top: 12px;
+    left: 14px;
+    right: 14px;
     z-index: 25;
     background-color: var(--bg-panel);
-    border: 2px solid var(--green);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--green);
     border-radius: 10px;
-    padding: 8px 14px;
+    box-shadow: 0 4px 16px rgba(31, 35, 40, 0.06);
+    padding: 12px 16px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
 
   .tut-dock-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     border-bottom: 1px solid var(--border);
-    padding-bottom: 6px;
+    padding-bottom: 8px;
   }
 
   .tut-lesson-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
   }
 
   .lesson-tab {
-    padding: 4px 10px;
-    font-size: 15px;
+    padding: 5px 11px;
+    font-size: 12px;
     font-weight: 700;
-    border-radius: 5px;
+    border-radius: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+
+  .lesson-tab:hover {
+    border-color: var(--green);
+    color: var(--ink);
   }
 
   .lesson-tab.active {
@@ -7028,15 +7047,44 @@ endmodule`;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 16px;
+  }
+
+  .tut-step-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .tut-concept-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  .tut-concept-tag {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--bg-card);
+    color: var(--ink-muted);
+    border: 1px solid var(--border);
   }
 
   .tut-step-text {
-    flex: 1;
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 16px;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--ink);
   }
 
   .tut-step-text strong {
@@ -7044,15 +7092,39 @@ endmodule`;
     white-space: nowrap;
   }
 
+  .tut-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .tut-reset-btn {
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--bg-card);
+    color: var(--ink-muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .tut-reset-btn:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
   .auto-step-btn {
-    padding: 6px 14px;
-    font-size: 15px;
+    padding: 7px 14px;
+    font-size: 12px;
     font-weight: 700;
     background-color: var(--orange);
     color: #ffffff;
     border: none;
     border-radius: 6px;
     white-space: nowrap;
+    cursor: pointer;
   }
 
   .auto-step-btn:hover {
@@ -7063,8 +7135,8 @@ endmodule`;
   .canvas-top-bar {
     position: absolute;
     top: 12px;
-    left: 12px;
-    right: 12px;
+    left: 14px;
+    right: 14px;
     z-index: 18;
     display: flex;
     align-items: center;
@@ -7075,7 +7147,7 @@ endmodule`;
   }
 
   .canvas-top-bar.shifted-down {
-    top: 128px;
+    top: 162px;
   }
 
   .canvas-top-pills {

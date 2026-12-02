@@ -17,7 +17,7 @@
   --orange: #FA7E19;
   --purple: #6042A6;
   --teal: #008184;
-  --font-main: 'Calibri', 'Carlito', 'Segoe UI', -apple-system, sans-serif;
+  --font-main: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 * {
