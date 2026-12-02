@@ -1817,72 +1817,21 @@ endmodule`;
           CIRCUIT
         </button>
 
-        <div class="labs-dropdown-wrap">
-          <button
-            class="subpage-btn"
-            class:active={activeSubpage === "fpga" ||
-              activeSubpage === "ide" ||
-              activeSubpage === "stress" ||
-              activeSubpage === "glossary" ||
-              showTutorialBar}
-            on:click={() => (showLabsMenu = !showLabsMenu)}
-          >
-            LABS ▾
-            {#if blownCount > 0}
-              <span class="alert-dot">{blownCount}</span>
-            {/if}
-          </button>
-          {#if showLabsMenu}
-            <div class="labs-dropdown" role="menu">
-              <button
-                class="labs-item"
-                on:click={() => {
-                  startTutorial(TUTORIALS[0]);
-                  activeSubpage = "circuit";
-                  showLabsMenu = false;
-                }}
-              >
-                Guided Tutorial
-              </button>
-              <button
-                class="labs-item"
-                on:click={() => {
-                  activeSubpage = "fpga";
-                  showLabsMenu = false;
-                }}
-              >
-                FPGA &amp; Chip Foundry
-              </button>
-              <button
-                class="labs-item"
-                on:click={() => {
-                  activeSubpage = "ide";
-                  showLabsMenu = false;
-                }}
-              >
-                Code IDE
-              </button>
-              <button
-                class="labs-item"
-                on:click={() => {
-                  activeSubpage = "stress";
-                  showLabsMenu = false;
-                }}
-              >
-                Stress Lab {#if blownCount > 0}({blownCount}){/if}
-              </button>
-              <button
-                class="labs-item"
-                on:click={() => {
-                  activeSubpage = "glossary";
-                  showLabsMenu = false;
-                }}
-              >
-                Glossary
-              </button>
-            </div>
+        <button
+          class="subpage-btn"
+          class:active={activeSubpage === "labs" ||
+            activeSubpage === "fpga" ||
+            activeSubpage === "ide" ||
+            activeSubpage === "stress" ||
+            activeSubpage === "glossary" ||
+            showTutorialBar}
+          on:click={() => (activeSubpage = "labs")}
+        >
+          LABS
+          {#if blownCount > 0}
+            <span class="alert-dot">{blownCount}</span>
           {/if}
-        </div>
+        </button>
 
         <button
           class="subpage-btn"
@@ -2232,6 +2181,109 @@ endmodule`;
         parts, microcontrollers, and FPGAs on one board. Watch real-time
         voltages, currents, and 3D PCBs update instantly without buying hardware.
       </p>
+    </div>
+  </main>
+{/if}
+
+{#if activeSubpage === "labs"}
+  <main class="labs-page">
+    <div class="labs-container">
+      <div class="labs-header">
+        <h1>CircuitFab Labs</h1>
+        <p>Pick a workspace below to start experimenting.</p>
+      </div>
+
+      <div class="labs-grid">
+        <article class="lab-card">
+          <h2>Circuit Board</h2>
+          <p>
+            Build 2D schematics, wire components together, and inspect live
+            voltages, currents, and 3D PCBs.
+          </p>
+          <button
+            class="lab-launch-btn primary"
+            on:click={() => {
+              showTutorialBar = false;
+              activeSubpage = "circuit";
+            }}
+          >
+            Open Circuit Board →
+          </button>
+        </article>
+
+        <article class="lab-card">
+          <h2>Guided Tutorial</h2>
+          <p>
+            New to electronics? Follow step-by-step interactive lessons on the
+            canvas with live hints.
+          </p>
+          <button
+            class="lab-launch-btn"
+            on:click={() => {
+              startTutorial(TUTORIALS[0]);
+              activeSubpage = "circuit";
+            }}
+          >
+            Start Tutorial →
+          </button>
+        </article>
+
+        <article class="lab-card">
+          <h2>FPGA &amp; Chip Foundry</h2>
+          <p>
+            Design programmable LUT4 digital logic truth tables, gate diagrams,
+            and custom DIP ICs.
+          </p>
+          <button
+            class="lab-launch-btn"
+            on:click={() => (activeSubpage = "fpga")}
+          >
+            Open FPGA &amp; Chip →
+          </button>
+        </article>
+
+        <article class="lab-card">
+          <h2>Code IDE</h2>
+          <p>
+            Write and compile simplified Arduino C/Assembly or Verilog HDL for
+            your board.
+          </p>
+          <button
+            class="lab-launch-btn"
+            on:click={() => (activeSubpage = "ide")}
+          >
+            Open Code IDE →
+          </button>
+        </article>
+
+        <article class="lab-card">
+          <h2>Stress Lab {#if blownCount > 0}({blownCount} blown){/if}</h2>
+          <p>
+            Test extreme temperatures (-40°C to +150°C), voltage surges, EMI
+            spikes, and component burnout limits.
+          </p>
+          <button
+            class="lab-launch-btn"
+            on:click={() => (activeSubpage = "stress")}
+          >
+            Open Stress Lab →
+          </button>
+        </article>
+
+        <article class="lab-card">
+          <h2>Electronics Glossary</h2>
+          <p>
+            Plain-English guide to every resistor, capacitor, diode, transistor,
+            and chip in CircuitFab.
+          </p>
+          <button
+            class="lab-launch-btn"
+            on:click={() => (activeSubpage = "glossary")}
+          >
+            Open Glossary →
+          </button>
+        </article>
+      </div>
     </div>
   </main>
 {/if}
@@ -7800,40 +7852,94 @@ endmodule`;
     background-color: #f0f2f5;
   }
 
-  .labs-dropdown-wrap {
-    position: relative;
+  .labs-page {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 36px 24px 64px;
+    background: var(--bg-canvas);
+    color: var(--ink);
   }
 
-  .labs-dropdown {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    min-width: 190px;
-    background: var(--bg-panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
-    padding: 4px;
+  .labs-container {
+    max-width: 920px;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
-    z-index: 200;
+    gap: 24px;
   }
 
-  .labs-item {
-    background: none;
-    border: none;
-    text-align: left;
-    padding: 8px 10px;
-    border-radius: 6px;
+  .labs-header h1 {
+    margin: 0 0 6px;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .labs-header p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink-muted);
+  }
+
+  .labs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+  }
+
+  .lab-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .lab-card h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .lab-card p {
+    margin: 0;
     font-size: 13px;
-    font-weight: 600;
+    line-height: 1.45;
+    color: var(--ink-muted);
+    flex: 1;
+  }
+
+  .lab-launch-btn {
+    align-self: flex-start;
+    margin-top: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 700;
     color: var(--ink);
     cursor: pointer;
   }
 
-  .labs-item:hover {
-    background: var(--bg-hover);
+  .lab-launch-btn:hover {
+    border-color: var(--blue);
     color: var(--blue);
+  }
+
+  .lab-launch-btn.primary {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #ffffff;
+  }
+
+  .lab-launch-btn.primary:hover {
+    filter: brightness(1.08);
+    color: #ffffff;
   }
 
   .home-page {
@@ -8200,40 +8306,94 @@ endmodule`;
       grid-template-columns: 1fr;
     }
 
-    .labs-dropdown-wrap {
-    position: relative;
+    .labs-page {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 36px 24px 64px;
+    background: var(--bg-canvas);
+    color: var(--ink);
   }
 
-  .labs-dropdown {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    min-width: 190px;
-    background: var(--bg-panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
-    padding: 4px;
+  .labs-container {
+    max-width: 920px;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
-    z-index: 200;
+    gap: 24px;
   }
 
-  .labs-item {
-    background: none;
-    border: none;
-    text-align: left;
-    padding: 8px 10px;
-    border-radius: 6px;
+  .labs-header h1 {
+    margin: 0 0 6px;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .labs-header p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink-muted);
+  }
+
+  .labs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+  }
+
+  .lab-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .lab-card h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .lab-card p {
+    margin: 0;
     font-size: 13px;
-    font-weight: 600;
+    line-height: 1.45;
+    color: var(--ink-muted);
+    flex: 1;
+  }
+
+  .lab-launch-btn {
+    align-self: flex-start;
+    margin-top: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 700;
     color: var(--ink);
     cursor: pointer;
   }
 
-  .labs-item:hover {
-    background: var(--bg-hover);
+  .lab-launch-btn:hover {
+    border-color: var(--blue);
     color: var(--blue);
+  }
+
+  .lab-launch-btn.primary {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #ffffff;
+  }
+
+  .lab-launch-btn.primary:hover {
+    filter: brightness(1.08);
+    color: #ffffff;
   }
 
   .home-page {
