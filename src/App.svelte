@@ -2226,6 +2226,12 @@ endmodule`;
           555 Blinker
         </button>
       </div>
+
+      <p class="home-footer-desc">
+        CircuitFab is a browser-based electronics lab where you can wire analog
+        parts, microcontrollers, and FPGAs on one board. Watch real-time
+        voltages, currents, and 3D PCBs update instantly without buying hardware.
+      </p>
     </div>
   </main>
 {/if}
@@ -7950,6 +7956,14 @@ endmodule`;
     color: var(--blue);
   }
 
+  .home-footer-desc {
+    margin: 8px 0 0;
+    max-width: 440px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ink-subtle);
+  }
+
   .about-page {
     padding: 28px;
     width: 100vw;
@@ -8340,6 +8354,14 @@ endmodule`;
   .home-chip:hover {
     border-color: var(--blue);
     color: var(--blue);
+  }
+
+  .home-footer-desc {
+    margin: 8px 0 0;
+    max-width: 440px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ink-subtle);
   }
 
   .about-page {
