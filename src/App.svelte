@@ -1831,7 +1831,7 @@ endmodule`;
             showTutorialBar = false;
           }}
         >
-          CIRCUIT
+          Board
         </button>
 
         <button
@@ -1842,7 +1842,7 @@ endmodule`;
             activeSubpage = "circuit";
           }}
         >
-          TUTORIAL
+          Tutorial
         </button>
 
         <button
@@ -1855,7 +1855,7 @@ endmodule`;
             activeSubpage === "about"}
           on:click={() => (activeSubpage = "labs")}
         >
-          LABS
+          Labs
           {#if blownCount > 0}
             <span class="alert-dot">{blownCount}</span>
           {/if}
@@ -3511,7 +3511,10 @@ endmodule`;
                 on:click={() => {
                   if (components.length === 0) return;
                   pushHistory();
-                  const cols = Math.max(3, Math.ceil(Math.sqrt(components.length)));
+                  const cols = Math.max(
+                    3,
+                    Math.ceil(Math.sqrt(components.length)),
+                  );
                   components = components.map((c, idx) => ({
                     ...c,
                     x: 6 + (idx % cols) * 6,
@@ -8296,10 +8299,10 @@ endmodule`;
     background: var(--blue);
     color: #ffffff;
     border: none;
-    border-radius: 8px;
-    padding: 10px 24px;
+    border-radius: 5px;
+    padding: 9px 20px;
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
   }
 
@@ -8311,8 +8314,8 @@ endmodule`;
     background: var(--bg-panel);
     color: var(--ink);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 18px;
+    border-radius: 5px;
+    padding: 9px 16px;
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
@@ -8327,10 +8330,10 @@ endmodule`;
     background: var(--peach-banner);
     color: var(--ink);
     border: 1px solid var(--peach-border);
-    border-radius: 8px;
-    padding: 10px 18px;
+    border-radius: 5px;
+    padding: 9px 16px;
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
   }
 
@@ -8342,15 +8345,15 @@ endmodule`;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
     margin-top: 4px;
   }
 
   .home-chip {
     background: var(--bg-panel);
     border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 6px 14px;
+    border-radius: 5px;
+    padding: 5px 12px;
     font-size: 12px;
     font-weight: 600;
     color: var(--ink-muted);
