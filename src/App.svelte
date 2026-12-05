@@ -1535,7 +1535,14 @@ endmodule`;
     const probedComps = components.filter((c) => c.probed);
     if (probeHistory.length < 2 || probedComps.length === 0) return;
 
-    const scaleY = 10;
+    let maxAbsV = 5;
+    for (const comp of probedComps) {
+      for (const sample of probeHistory) {
+        const av = Math.abs(sample.values[comp.id] ?? 0);
+        if (av > maxAbsV) maxAbsV = av;
+      }
+    }
+    const scaleY = (midY - 14) / maxAbsV;
 
     for (const comp of probedComps) {
       ctx.strokeStyle = comp.color;
@@ -3538,7 +3545,7 @@ endmodule`;
                   showToast(`Tidied ${components.length} components`);
                 }}
               >
-                TIDY LAYOUT
+                Tidy
               </button>
               <button
                 class="mini-pill"
@@ -3552,8 +3559,19 @@ endmodule`;
                 on:mousemove={moveHover}
                 on:mouseleave={clearHover}
               >
-                CLEAN UNWIRED
+                Clean
               </button>
+              <label class="speed-slider-pill" title="Electron & simulation speed">
+                <span>{simSpeed.toFixed(1)}x</span>
+                <input
+                  type="range"
+                  min="0.5"
+                  max="1.5"
+                  step="0.5"
+                  bind:value={simSpeed}
+                  aria-label="Electron speed"
+                />
+              </label>
             </div>
 
             {#if selectedComp}
@@ -8430,6 +8448,26 @@ endmodule`;
     color: var(--ink-subtle);
   }
 
+  .speed-slider-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    pointer-events: auto;
+  }
+
+  .speed-slider-pill input[type="range"] {
+    width: 56px;
+    accent-color: var(--blue);
+    cursor: pointer;
+  }
+
   .bom-card {
     position: fixed;
     bottom: 20px;
@@ -8934,7 +8972,27 @@ endmodule`;
       color: var(--ink-subtle);
     }
 
-    .bom-card {
+    .speed-slider-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    pointer-events: auto;
+  }
+
+  .speed-slider-pill input[type="range"] {
+    width: 56px;
+    accent-color: var(--blue);
+    cursor: pointer;
+  }
+
+  .bom-card {
     position: fixed;
     bottom: 20px;
     left: 280px;
