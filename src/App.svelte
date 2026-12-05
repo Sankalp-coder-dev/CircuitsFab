@@ -85,6 +85,7 @@
 
   let activeSubpage: AppSubpage = "home";
   let hasSavedDesign = false;
+  let brandClickCount = 0;
   let showLabsMenu = false;
 
   let components: CircuitComponent[] = [];
@@ -1807,7 +1808,14 @@ endmodule`;
     <div
       class="brand-pill"
       role="presentation"
-      on:click={() => (activeSubpage = "home")}
+      on:click={() => {
+        brandClickCount += 1;
+        if (brandClickCount >= 5) {
+          brandClickCount = 0;
+          showToast("Magic smoke contained. (Good thing this is a simulator.)");
+        }
+        activeSubpage = "home";
+      }}
       on:mouseenter={(e) =>
         setHover(
           e,

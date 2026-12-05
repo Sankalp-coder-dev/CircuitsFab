@@ -989,7 +989,12 @@ export function stepCircuitPhysics(
         ? comp.tempC * 0.85 + targetTemp * 0.15
         : targetTemp;
 
-    const pRatio = cat.maxPowerW > 0 ? comp.power / cat.maxPowerW : 0;
+    const derateFactor =
+      !isSandbox && stress.ambientTempC > 70
+        ? Math.max(0.15, 1 - (stress.ambientTempC - 70) / 100)
+        : 1.0;
+    const effectiveMaxPower = cat.maxPowerW * derateFactor;
+    const pRatio = effectiveMaxPower > 0 ? comp.power / effectiveMaxPower : 0;
     const maxCurr = comp.type === 'FUSE' ? Math.max(0.005, comp.value) : cat.maxCurrentA;
     const iRatio = maxCurr && maxCurr > 0 ? Math.abs(current) / maxCurr : 0;
     const vRatio = cat.maxVoltageV > 0 ? Math.abs(vDrop) / cat.maxVoltageV : 0;
