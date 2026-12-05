@@ -85,6 +85,7 @@
 
   let activeSubpage: AppSubpage = "home";
   let hasSavedDesign = false;
+  let brandClickCount = 0;
   let showLabsMenu = false;
 
   let components: CircuitComponent[] = [];
@@ -95,6 +96,7 @@
   // 3D Drawer is collapsed by default
   let show3DDrawer = false;
   let full3D = false;
+  let showBomDrawer = false;
   let physicalDrawingMode = false;
   let chipXray = true;
 
@@ -1807,6 +1809,14 @@ endmodule`;
     <div
       class="brand-pill"
       role="presentation"
+      on:click={() => {
+        brandClickCount += 1;
+        if (brandClickCount >= 5) {
+          brandClickCount = 0;
+          showToast("Magic smoke contained. (Good thing this is a simulator.)");
+        }
+        activeSubpage = "home";
+      }}
       on:click={() => (activeSubpage = "home")}
       on:mouseenter={(e) =>
         setHover(
@@ -3504,7 +3514,14 @@ endmodule`;
                 on:mousemove={moveHover}
                 on:mouseleave={clearHover}
               >
-                ∿ SCOPE
+                Scope
+              </button>
+              <button
+                class="mini-pill"
+                class:active={showBomDrawer}
+                on:click={() => (showBomDrawer = !showBomDrawer)}
+              >
+                BOM
               </button>
               <button
                 class="mini-pill"
@@ -6791,6 +6808,48 @@ endmodule`;
   </main>
 {/if}
 
+{#if showBomDrawer && activeSubpage === "circuit"}
+  <div class="bom-card" role="region" aria-label="Bill of Materials">
+    <div class="bom-header">
+      <span>Bill of Materials ({components.length} parts)</span>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button
+          class="mini-pill"
+          on:click={() => {
+            const rows = [
+              "Designator,Type,Value,Power_mW",
+              ...components.map(
+                (c) =>
+                  `${c.label},${c.type},${c.value},${(c.power * 1000).toFixed(2)}`,
+              ),
+            ].join("\n");
+            navigator.clipboard?.writeText(rows).catch(() => {});
+            showToast("Copied BOM CSV to clipboard");
+          }}
+        >
+          Copy CSV
+        </button>
+        <button class="icon-action" on:click={() => (showBomDrawer = false)}>
+          ✕
+        </button>
+      </div>
+    </div>
+    <div class="bom-summary">
+      <span>Total Power: {(components.reduce((s, c) => s + c.power, 0) * 1000).toFixed(1)} mW</span>
+      <span>Est. Cost: ${(components.length * 0.45).toFixed(2)}</span>
+    </div>
+    <div class="bom-list">
+      {#each components as c}
+        <div class="bom-row">
+          <strong>{c.label}</strong>
+          <span>{c.type}</span>
+          <span>{(c.power * 1000).toFixed(1)} mW</span>
+        </div>
+      {/each}
+    </div>
+  </div>
+{/if}
+
 <!-- STATUS TOAST -->
 {#if statusToast}
   <div class="status-toast">{statusToast}</div>
@@ -8373,6 +8432,56 @@ endmodule`;
     color: var(--ink-subtle);
   }
 
+  .bom-card {
+    position: fixed;
+    bottom: 20px;
+    left: 280px;
+    width: 320px;
+    max-height: 280px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 60;
+  }
+
+  .bom-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .bom-summary {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--ink-muted);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .bom-list {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .bom-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink);
+  }
+
   .about-page {
     padding: 28px;
     width: 100vw;
@@ -8827,7 +8936,57 @@ endmodule`;
       color: var(--ink-subtle);
     }
 
-    .about-page {
+    .bom-card {
+    position: fixed;
+    bottom: 20px;
+    left: 280px;
+    width: 320px;
+    max-height: 280px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 60;
+  }
+
+  .bom-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .bom-summary {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--ink-muted);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .bom-list {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .bom-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink);
+  }
+
+  .about-page {
       padding: 12px;
       height: auto;
       min-height: calc(100vh - 50px);
