@@ -1680,9 +1680,13 @@ endmodule`;
   }
 
   onMount(() => {
+    const presetParam = new URLSearchParams(window.location.search).get("preset");
     const fromHash = decodeCircuitFromHash(window.location.hash);
-    const fromStorage = !fromHash ? loadCircuitFromLocalStorage() : null;
-    if (fromHash) {
+    const fromStorage = !fromHash && !presetParam ? loadCircuitFromLocalStorage() : null;
+    if (presetParam && PRESETS.some((p) => p.id === presetParam)) {
+      loadPresetById(presetParam);
+      activeSubpage = "circuit";
+    } else if (fromHash) {
       components = fromHash.components;
       wires = fromHash.wires;
       if (fromHash.customChips.length > 0) customChips = fromHash.customChips;
