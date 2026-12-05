@@ -2325,12 +2325,6 @@ endmodule`;
           555 Blinker
         </button>
       </div>
-
-      <p class="home-footer-desc">
-        Wire resistors, transistors, microcontrollers, and FPGA lookup tables on
-        one grid. Live nodal analysis updates voltages, currents, and the 3D
-        board as you edit.
-      </p>
     </div>
   </main>
 {/if}

@@ -269,3 +269,27 @@ test('Save/Load JSON round-trip preserves components and wires', async () => {
   assert.equal(loaded.components.length, PRESETS[0].components.length);
   assert.equal(loaded.wires.length, PRESETS[0].wires.length);
 });
+
+test('Thermal derating: high ambient temperature (130C) increases resistor stressRatio', () => {
+  const makeCircuit = (): { comps: CircuitComponent[]; wires: Wire[] } => ({
+    comps: [
+      { id: 'V1', type: 'VDC', label: 'V1', x: 0, y: 0, rotation: 0, value: 5, color: '#2D70B3', pinVoltages: {}, branchCurrent: 0, power: 0 },
+      { id: 'R1', type: 'R', label: 'R1', x: 4, y: 0, rotation: 0, value: 150, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
+      { id: 'G1', type: 'GND', label: 'GND', x: 4, y: 4, rotation: 0, value: 0, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
+    ],
+    wires: [
+      { id: 'w1', fromCompId: 'V1', fromPinId: 'POS', toCompId: 'R1', toPinId: 'A', voltage: 0, current: 0 },
+      { id: 'w2', fromCompId: 'R1', fromPinId: 'B', toCompId: 'G1', toPinId: 'GND', voltage: 0, current: 0 },
+      { id: 'w3', fromCompId: 'V1', fromPinId: 'NEG', toCompId: 'G1', toPinId: 'GND', voltage: 0, current: 0 },
+    ],
+  });
+
+  const cool = makeCircuit();
+  runSteps(cool.comps, cool.wires, { ...makeStress('limited'), ambientTempC: 25 }, 5);
+  const hot = makeCircuit();
+  runSteps(hot.comps, hot.wires, { ...makeStress('limited'), ambientTempC: 130 }, 5);
+
+  const coolStress = cool.comps.find((c) => c.id === 'R1')!.stressRatio ?? 0;
+  const hotStress = hot.comps.find((c) => c.id === 'R1')!.stressRatio ?? 0;
+  assert.ok(hotStress > coolStress, `Expected 130C stress (${hotStress}) > 25C stress (${coolStress})`);
+});
