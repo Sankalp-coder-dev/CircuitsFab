@@ -295,7 +295,7 @@
   let panStart = { x: 0, y: 0 };
   let svgEl: SVGSVGElement;
 
-  let showScope = true;
+  let showScope = false;
   let scopeCanvas: HTMLCanvasElement;
 
   let newChipName = "AMP-BJT";
