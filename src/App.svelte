@@ -8443,14 +8443,6 @@ endmodule`;
     color: var(--blue);
   }
 
-  .home-footer-desc {
-    margin: 8px 0 0;
-    max-width: 440px;
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--ink-subtle);
-  }
-
   .speed-slider-pill {
     display: inline-flex;
     align-items: center;
