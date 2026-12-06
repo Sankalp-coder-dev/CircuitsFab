@@ -2278,7 +2278,10 @@ endmodule`;
       <div class="home-cta-row">
         <button
           class="home-primary-btn"
-          on:click={() => (activeSubpage = "circuit")}
+          on:click={() => {
+            loadPresetById("led-basic");
+            activeSubpage = "circuit";
+          }}
         >
           Start Building
         </button>
