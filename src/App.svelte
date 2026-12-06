@@ -296,7 +296,7 @@
   let svgEl: SVGSVGElement;
 
   let showScope = false;
-  let showElectrons = false;
+  let showElectrons = true;
   let scopeCanvas: HTMLCanvasElement;
 
   let newChipName = "AMP-BJT";
