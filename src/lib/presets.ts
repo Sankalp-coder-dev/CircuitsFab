@@ -720,8 +720,8 @@ export const TUTORIALS: GuidedTutorial[] = [
   },
   {
     id: 'tut-npn',
-    label: '2. NPN SWITCH',
-    tooltip: 'Use a small base current into an NPN Transistor (Q1) to switch on an LED load',
+    label: '2. Transistor Switch',
+    tooltip: 'A small signal at the Base (B) pin lets a larger current flow through the LED.',
     initialComponents: [
       { id: 'BIT1', type: 'LOGIC_IN', label: 'TRIG', x: 7, y: 10, rotation: 0, value: 1, switchClosed: false, color: '#2D70B3', pinVoltages: {}, branchCurrent: 0, power: 0 },
       { id: 'RB', type: 'R', label: 'RB', x: 13, y: 10, rotation: 0, value: 2200, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
@@ -741,8 +741,8 @@ export const TUTORIALS: GuidedTutorial[] = [
     ],
     steps: [
       {
-        badge: 'STEP 1/2: WIRE RB → Q1 BASE',
-        instruction: 'Connect the right pin of resistor RB to the Base (B) pin on the left of transistor Q1.',
+        badge: 'Step 1 of 2',
+        instruction: 'Drag from the right pin of RB to the B pin on transistor Q1.',
         targetCompId: 'RB',
         targetPinId: 'B',
         toCompId: 'Q1',
@@ -759,8 +759,8 @@ export const TUTORIALS: GuidedTutorial[] = [
         }),
       },
       {
-        badge: 'STEP 2/2: CLICK TRIG TO TURN ON (1)',
-        instruction: 'Click the TRIG digital bit block on the board to switch it from 0 to 1 (+5V) and turn on Q1!',
+        badge: 'Step 2 of 2',
+        instruction: 'Click TRIG on the board to switch it from 0 to 1 and turn on the LED.',
         targetCompId: 'BIT1',
         check: (comps) => {
           const led = comps.find((c) => c.id === 'LED1');
@@ -775,8 +775,8 @@ export const TUTORIALS: GuidedTutorial[] = [
   },
   {
     id: 'tut-fpga',
-    label: '3. FPGA ADDER',
-    tooltip: 'Wire a synthesized FPGA Full-Adder output to a 7-Segment Hex Display',
+    label: '3. FPGA Adder',
+    tooltip: 'An FPGA uses a lookup table (LUT) to add two 1-bit inputs and drive a display.',
     initialComponents: [
       { id: 'B0', type: 'LOGIC_IN', label: 'BIT0', x: 7, y: 8, rotation: 0, value: 1, switchClosed: false, color: '#2D70B3', pinVoltages: {}, branchCurrent: 0, power: 0 },
       { id: 'B1', type: 'LOGIC_IN', label: 'BIT1', x: 7, y: 11, rotation: 0, value: 1, switchClosed: true, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
@@ -790,8 +790,8 @@ export const TUTORIALS: GuidedTutorial[] = [
     ],
     steps: [
       {
-        badge: 'STEP 1/2: WIRE FPGA(Y1) → HEX1(2)',
-        instruction: 'Connect Carry Output Y1 on the right of FPGA1 to Pin 2 on the left of the 7-Segment Display.',
+        badge: 'Step 1 of 2',
+        instruction: 'Drag from Y1 on FPGA1 to Pin 2 on HEX1.',
         targetCompId: 'FPGA1',
         targetPinId: 'Y1',
         toCompId: 'HEX1',
@@ -808,8 +808,8 @@ export const TUTORIALS: GuidedTutorial[] = [
         }),
       },
       {
-        badge: 'STEP 2/2: CLICK BIT0 → 1 (1+1=2)',
-        instruction: 'Click BIT0 on the canvas so both inputs are 1, making the 7-Segment Display show 2!',
+        badge: 'Step 2 of 2',
+        instruction: 'Click BIT0 on the board so both inputs are 1 (1 + 1 = 2).',
         targetCompId: 'B0',
         check: (comps) => {
           const hex = comps.find((c) => c.id === 'HEX1');
@@ -824,8 +824,8 @@ export const TUTORIALS: GuidedTutorial[] = [
   },
   {
     id: 'tut-memory',
-    label: '4. DIGITAL MEMORY',
-    tooltip: 'Learn how computers store 1 bit of memory (0 or 1) using an SR Latch',
+    label: '4. Digital Memory',
+    tooltip: 'An SR latch remembers whether it was set (1) or reset (0) even after you let go.',
     initialComponents: [
       { id: 'SET', type: 'LOGIC_IN', label: 'SET', x: 7, y: 8, rotation: 0, value: 1, switchClosed: false, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
       { id: 'RST', type: 'LOGIC_IN', label: 'RST', x: 7, y: 14, rotation: 0, value: 1, switchClosed: false, color: '#C74440', pinVoltages: {}, branchCurrent: 0, power: 0 },
@@ -840,8 +840,8 @@ export const TUTORIALS: GuidedTutorial[] = [
     ],
     steps: [
       {
-        badge: 'STEP 1/2: WIRE Q OUTPUT → LED',
-        instruction: 'Drag from the Q pin on LATCH to the + (Anode) pin on Q_LED so we can see the stored bit.',
+        badge: 'Step 1 of 2',
+        instruction: 'Drag from Q on LATCH to the + pin on Q_LED.',
         targetCompId: 'LAT1',
         targetPinId: 'Q',
         toCompId: 'LEDQ',
@@ -858,8 +858,8 @@ export const TUTORIALS: GuidedTutorial[] = [
         }),
       },
       {
-        badge: 'STEP 2/2: LATCH A "1" IN MEMORY',
-        instruction: 'Click SET on the canvas to turn it ON (5V), then click it OFF again—notice Q_LED stays lit! That is 1 bit of RAM.',
+        badge: 'Step 2 of 2',
+        instruction: 'Click SET ON then OFF—Q_LED stays lit because the latch remembers 1.',
         targetCompId: 'SET',
         check: (comps) => {
           const lat = comps.find((c) => c.id === 'LAT1');
@@ -875,8 +875,8 @@ export const TUTORIALS: GuidedTutorial[] = [
   },
   {
     id: 'tut-code',
-    label: '5. CODE SIMULATION',
-    tooltip: 'See how software code (Arduino C) controls real hardware voltages on the board',
+    label: '5. Code Simulation',
+    tooltip: 'Code on the Arduino Uno drives real voltages on its output pins.',
     initialComponents: [
       { id: 'U1', type: 'ARDUINO', label: 'UNO', x: 8, y: 11, rotation: 0, value: 1.5, param2: 50, color: '#008184', pinVoltages: {}, branchCurrent: 0, power: 0 },
       { id: 'R1', type: 'R', label: 'R1', x: 17, y: 11, rotation: 0, value: 220, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
@@ -888,8 +888,8 @@ export const TUTORIALS: GuidedTutorial[] = [
     ],
     steps: [
       {
-        badge: 'STEP 1/2: WIRE PIN D13 → R1',
-        instruction: 'Drag from pin D13 on UNO to the left pin of R1. Pin D13 is controlled by Arduino code!',
+        badge: 'Step 1 of 2',
+        instruction: 'Drag from pin D13 on UNO to the left pin of R1.',
         targetCompId: 'U1',
         targetPinId: 'D13',
         toCompId: 'R1',
@@ -906,8 +906,8 @@ export const TUTORIALS: GuidedTutorial[] = [
         }),
       },
       {
-        badge: 'STEP 2/2: CHANGE BLINK SPEED',
-        instruction: 'Slide UNO frequency up to 4Hz in the left panel (or open LABS → Code IDE to edit the C code directly).',
+        badge: 'Step 2 of 2',
+        instruction: 'Slide UNO frequency to 4Hz on the left (or edit the code in Labs → Code IDE).',
         targetCompId: 'U1',
         check: (comps) => {
           const u1 = comps.find((c) => c.id === 'U1');
