@@ -296,6 +296,7 @@
   let svgEl: SVGSVGElement;
 
   let showScope = false;
+  let showElectrons = false;
   let scopeCanvas: HTMLCanvasElement;
 
   let newChipName = "AMP-BJT";
@@ -3564,6 +3565,13 @@ endmodule`;
               >
                 Clean
               </button>
+              <button
+                class="mini-pill"
+                class:active={showElectrons}
+                on:click={() => (showElectrons = !showElectrons)}
+              >
+                Electrons
+              </button>
               <label class="speed-slider-pill" title="Electron & simulation speed">
                 <span>{simSpeed.toFixed(1)}x</span>
                 <input
@@ -3746,17 +3754,19 @@ endmodule`;
                     fill="none"
                     pointer-events="none"
                   />
-                  {#each dots as dot}
-                    <circle
-                      cx={dot.x}
-                      cy={dot.y}
-                      r="3.2"
-                      fill="#F59E0B"
-                      stroke="#1F2328"
-                      stroke-width="0.9"
-                      pointer-events="none"
-                    />
-                  {/each}
+                  {#if showElectrons}
+                    {#each dots as dot}
+                      <circle
+                        cx={dot.x}
+                        cy={dot.y}
+                        r="3.2"
+                        fill="#F59E0B"
+                        stroke="#1F2328"
+                        stroke-width="0.9"
+                        pointer-events="none"
+                      />
+                    {/each}
+                  {/if}
                 {/if}
               {/each}
 
