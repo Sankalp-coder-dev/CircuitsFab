@@ -3478,7 +3478,7 @@ endmodule`;
                 on:mousemove={moveHover}
                 on:mouseleave={clearHover}
               >
-                DIAGRAM
+                2D
               </button>
               <button
                 class="mini-pill"
@@ -3493,7 +3493,7 @@ endmodule`;
                 on:mousemove={moveHover}
                 on:mouseleave={clearHover}
               >
-                CHIP/PKG
+                PKG
               </button>
               <button
                 class="mini-pill"
@@ -3523,7 +3523,7 @@ endmodule`;
                 on:mousemove={moveHover}
                 on:mouseleave={clearHover}
               >
-                Scope
+                ∿
               </button>
               <button
                 class="mini-pill"
@@ -3549,7 +3549,7 @@ endmodule`;
                   showToast(`Tidied ${components.length} components`);
                 }}
               >
-                Tidy
+                ⊞
               </button>
               <button
                 class="mini-pill"
@@ -3563,14 +3563,14 @@ endmodule`;
                 on:mousemove={moveHover}
                 on:mouseleave={clearHover}
               >
-                Clean
+                ⌫
               </button>
               <button
                 class="mini-pill"
                 class:active={showElectrons}
                 on:click={() => (showElectrons = !showElectrons)}
               >
-                Electrons
+                ⚡
               </button>
               <label class="speed-slider-pill" title="Electron & simulation speed">
                 <span>{simSpeed.toFixed(1)}x</span>
