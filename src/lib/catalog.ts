@@ -108,7 +108,7 @@ export const CATALOG: CatalogItem[] = [
   // ANALOG (Sources, RLC Passives, Semiconductors)
   {
     type: 'VDC',
-    label: 'VDC',
+    label: 'Battery',
     shortUnit: 'V',
     category: 'analog',
     defaultValue: 5,
@@ -117,8 +117,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.5,
     maxPowerW: 10,
     maxVoltageV: 50,
-    tooltipTitle: 'DC Voltage Source',
-    tooltipPhysics: 'Constant voltage potential ΔV = V+ − V−',
+    tooltipTitle: 'DC Battery / Power Supply',
+    tooltipPhysics: 'Pushes steady direct current from + to −. Use this to power LEDs, resistors, and chips.',
     pins: [
       { id: 'POS', label: '+', dx: 0, dy: -2, description: 'Positive Terminal (+V)' },
       { id: 'NEG', label: '−', dx: 0, dy: 2, description: 'Negative Terminal (−V)' },
@@ -126,7 +126,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'VAC',
-    label: 'AC',
+    label: 'AC Wave',
     shortUnit: 'V',
     category: 'analog',
     defaultValue: 5,
@@ -140,8 +140,8 @@ export const CATALOG: CatalogItem[] = [
     stepParam2: 0.5,
     maxPowerW: 10,
     maxVoltageV: 50,
-    tooltipTitle: 'AC Sine Generator',
-    tooltipPhysics: 'Sinusoidal source V(t) = Vp · sin(2π·f·t)',
+    tooltipTitle: 'AC Sine Wave Source',
+    tooltipPhysics: 'Smoothly alternates voltage positive and negative like wall power or audio signals.',
     pins: [
       { id: 'POS', label: '~', dx: 0, dy: -2, description: 'AC Output' },
       { id: 'NEG', label: '−', dx: 0, dy: 2, description: 'AC Return' },
@@ -149,7 +149,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'GND',
-    label: 'GND',
+    label: 'Ground',
     shortUnit: '0V',
     category: 'digital',
     defaultValue: 0,
@@ -158,15 +158,15 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0,
     maxPowerW: 100,
     maxVoltageV: 100,
-    tooltipTitle: 'Common Ground (0V Bus)',
-    tooltipPhysics: '0.00V Common Ground — all GND pins on the board are automatically tied together',
+    tooltipTitle: 'Ground (0V Return)',
+    tooltipPhysics: 'Shared 0V reference for the whole board. Every Ground symbol connects together automatically.',
     pins: [
       { id: 'GND', label: '0V', dx: 0, dy: -1, description: 'Common 0V Ground Pin' },
     ],
   },
   {
     type: 'R',
-    label: 'R',
+    label: 'Resistor',
     shortUnit: 'Ω', 
     category: 'analog',
     defaultValue: 1000,
@@ -176,8 +176,8 @@ export const CATALOG: CatalogItem[] = [
     logScale: true,
     maxPowerW: 0.25, // 1/4 Watt resistor rating
     maxVoltageV: 200,
-    tooltipTitle: 'Resistor (0.25W Rated)',
-    tooltipPhysics: 'Ohm’s Law: I = (Va − Vb) / R; burns out if power P = I²R exceeds 250mW',
+    tooltipTitle: 'Resistor (1/4W)',
+    tooltipPhysics: 'Slows down electric current so delicate parts like LEDs stay safe. Higher Ω = less current (max 250 mW).',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: 0, description: 'Terminal A' },
       { id: 'B', label: 'B', dx: 2, dy: 0, description: 'Terminal B' },
@@ -185,7 +185,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'C',
-    label: 'C',
+    label: 'Capacitor',
     shortUnit: 'F',
     category: 'analog',
     defaultValue: 0.000047,
@@ -195,8 +195,8 @@ export const CATALOG: CatalogItem[] = [
     logScale: true,
     maxPowerW: 1.0,
     maxVoltageV: 16, // 16V Electrolytic rating
-    tooltipTitle: 'Electrolytic Capacitor (16V Rated)',
-    tooltipPhysics: 'Electric field storage: I = C · dV/dt; dielectric breakdown if |V| > 16V',
+    tooltipTitle: 'Capacitor (16V)',
+    tooltipPhysics: 'Stores electrical charge like a tiny fast-charging tank. Smooths bumpy voltage and sets timer delays.',
     pins: [
       { id: 'A', label: '+', dx: -2, dy: 0, description: 'Plate A' },
       { id: 'B', label: '−', dx: 2, dy: 0, description: 'Plate B' },
@@ -204,7 +204,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'L',
-    label: 'L',
+    label: 'Inductor',
     shortUnit: 'H',
     category: 'analog',
     defaultValue: 0.5,
@@ -213,8 +213,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.05,
     maxPowerW: 0.5,
     maxVoltageV: 40,
-    tooltipTitle: 'Inductor',
-    tooltipPhysics: 'Magnetic flux coil: V = L · dI/dt',
+    tooltipTitle: 'Inductor Coil',
+    tooltipPhysics: 'Stores energy in a magnetic field and resists sudden changes in current. Used in filters and power converters.',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: 0, description: 'Coil A' },
       { id: 'B', label: 'B', dx: 2, dy: 0, description: 'Coil B' },
@@ -222,7 +222,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'SW',
-    label: 'SW',
+    label: 'Switch',
     shortUnit: '',
     category: 'analog',
     defaultValue: 1,
@@ -232,7 +232,7 @@ export const CATALOG: CatalogItem[] = [
     maxPowerW: 2.0,
     maxVoltageV: 30,
     tooltipTitle: 'Toggle Switch',
-    tooltipPhysics: 'Click to toggle Open / Closed contact',
+    tooltipPhysics: 'Click on the board to open or close the circuit path manually.',
     pins: [
       { id: 'A', label: '1', dx: -2, dy: 0, description: 'Terminal 1' },
       { id: 'B', label: '2', dx: 2, dy: 0, description: 'Terminal 2' },
@@ -250,8 +250,8 @@ export const CATALOG: CatalogItem[] = [
     maxPowerW: 0.065,
     maxCurrentA: 0.03, // 30mA continuous max (20mA nominal, >35mA blows)
     maxVoltageV: 5.0,
-    tooltipTitle: 'Light-Emitting Diode (20mA Nominal, 30mA Max)',
-    tooltipPhysics: 'Shockley PN junction calibrated to Vf; requires a series current-limiting resistor (e.g. 220Ω on 5V)',
+    tooltipTitle: 'Light-Emitting Diode',
+    tooltipPhysics: 'Glows when current flows from + to −. Always pair with a resistor (e.g. 220Ω on 5V) so current stays under 30 mA.',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: 0, description: 'Anode (+)' },
       { id: 'K', label: 'K', dx: 2, dy: 0, description: 'Cathode (−)' },
@@ -259,7 +259,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'DIODE',
-    label: 'DIODE',
+    label: 'Diode',
     shortUnit: 'V',
     category: 'analog',
     defaultValue: 0.7,
@@ -269,8 +269,8 @@ export const CATALOG: CatalogItem[] = [
     maxPowerW: 0.3,
     maxCurrentA: 0.2,
     maxVoltageV: 35,
-    tooltipTitle: 'Silicon Diode (1N4148, 200mA Max)',
-    tooltipPhysics: 'One-way current valve (Vf ≈ 0.7V)',
+    tooltipTitle: 'One-Way Diode (1N4148)',
+    tooltipPhysics: 'Lets electricity flow only from + to − and blocks reverse current. Drops about 0.7V when conducting.',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: 0, description: 'Anode (+)' },
       { id: 'K', label: 'K', dx: 2, dy: 0, description: 'Cathode (−)' },
@@ -278,7 +278,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'ZENER',
-    label: 'ZENER',
+    label: 'Zener',
     shortUnit: 'Vz',
     category: 'analog',
     defaultValue: 5.1,
@@ -288,8 +288,8 @@ export const CATALOG: CatalogItem[] = [
     maxPowerW: 0.5,
     maxCurrentA: 0.09,
     maxVoltageV: 15,
-    tooltipTitle: 'Zener Voltage Regulator Diode (0.5W Rated)',
-    tooltipPhysics: 'Conducts forward at 0.7V and clamps reverse voltage precisely at Vz (2.4V–12V)',
+    tooltipTitle: 'Zener Voltage Regulator',
+    tooltipPhysics: 'Holds voltage steady at its rated limit (like 5.1V) when wired in reverse with a series resistor.',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: 0, description: 'Anode (+)' },
       { id: 'K', label: 'K', dx: 2, dy: 0, description: 'Cathode (Clamped Vz)' },
@@ -297,7 +297,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'POT',
-    label: 'POT',
+    label: 'Dial (Pot)',
     shortUnit: 'Ω',
     category: 'analog',
     defaultValue: 10000,
@@ -312,8 +312,8 @@ export const CATALOG: CatalogItem[] = [
     stepParam2: 1,
     maxPowerW: 0.25,
     maxVoltageV: 50,
-    tooltipTitle: '3-Pin Variable Potentiometer (Voltage Divider)',
-    tooltipPhysics: 'Splits resistance R between Top (A→W) and Bottom (W→B) by Wiper %',
+    tooltipTitle: 'Potentiometer (Adjustable Dial)',
+    tooltipPhysics: 'Adjustable voltage divider like a volume knob. Slide Wiper % to output any voltage between pin 1 and pin 3.',
     pins: [
       { id: 'A', label: '1', dx: -2, dy: -1, description: 'Terminal 1 (High)' },
       { id: 'B', label: '3', dx: -2, dy: 1, description: 'Terminal 3 (Low)' },
@@ -322,7 +322,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'FUSE',
-    label: 'FUSE',
+    label: 'Fuse',
     shortUnit: 'A',
     category: 'analog',
     defaultValue: 0.05,
@@ -331,8 +331,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.01,
     maxPowerW: 2.0,
     maxVoltageV: 60,
-    tooltipTitle: 'Resettable Over-Current Protection Fuse',
-    tooltipPhysics: 'Low-resistance sacrificial link (0.1Ω) that trips open when current exceeds its trip rating',
+    tooltipTitle: 'Safety Fuse',
+    tooltipPhysics: 'Protects your circuit by automatically breaking the connection if current exceeds its limit.',
     pins: [
       { id: 'A', label: 'IN', dx: -2, dy: 0, description: 'Fuse Input' },
       { id: 'B', label: 'OUT', dx: 2, dy: 0, description: 'Protected Output' },
@@ -340,7 +340,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'BUZZER',
-    label: 'BUZZ',
+    label: 'Buzzer',
     shortUnit: 'V',
     category: 'analog',
     defaultValue: 5,
@@ -350,8 +350,8 @@ export const CATALOG: CatalogItem[] = [
     maxPowerW: 0.3,
     maxCurrentA: 0.05,
     maxVoltageV: 15,
-    tooltipTitle: 'Piezo Audio Buzzer / Tone Indicator',
-    tooltipPhysics: 'Vibrates piezoelectric diaphragm when voltage across (+ / −) exceeds 2.0V',
+    tooltipTitle: 'Piezo Buzzer',
+    tooltipPhysics: 'Turns on and vibrates when powered with more than 2V across + and −.',
     pins: [
       { id: 'A', label: '+', dx: -2, dy: 0, description: 'Positive Drive (+)' },
       { id: 'K', label: '−', dx: 2, dy: 0, description: 'Negative Return (−)' },
@@ -368,8 +368,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 10,
     maxPowerW: 0.35, // 350mW TO-92 limit
     maxVoltageV: 30,
-    tooltipTitle: 'NPN Transistor (2N3904, 350mW Max)',
-    tooltipPhysics: 'Ebers-Moll BJT: Base current Ib amplifies Collector current Ic = β · Ib',
+    tooltipTitle: 'NPN Transistor (2N3904)',
+    tooltipPhysics: 'Electronic switch and amplifier. A tiny current into Base (B) lets a much larger current flow from C to E.',
     pins: [
       { id: 'B', label: 'B', dx: -2, dy: 0, description: 'Base (Control)' },
       { id: 'C', label: 'C', dx: 1, dy: -2, description: 'Collector (Current In)' },
@@ -388,7 +388,7 @@ export const CATALOG: CatalogItem[] = [
     maxPowerW: 0.35,
     maxVoltageV: 30,
     tooltipTitle: 'PNP Transistor (2N3906)',
-    tooltipPhysics: 'Conducts Emitter-to-Collector when Base is pulled below Emitter',
+    tooltipPhysics: 'High-side electronic switch. Turns on from E to C when Base (B) is pulled lower than Emitter.',
     pins: [
       { id: 'B', label: 'B', dx: -2, dy: 0, description: 'Base (Active-Low)' },
       { id: 'E', label: 'E', dx: 1, dy: -2, description: 'Emitter (Current In)' },
@@ -397,7 +397,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'NMOS',
-    label: 'NMOS',
+    label: 'MOSFET',
     shortUnit: 'Vth',
     category: 'analog',
     defaultValue: 1.5,
@@ -407,7 +407,7 @@ export const CATALOG: CatalogItem[] = [
     maxPowerW: 0.4,
     maxVoltageV: 25,
     tooltipTitle: 'N-Channel MOSFET (2N7000)',
-    tooltipPhysics: 'Voltage-controlled FET: conducts Drain-to-Source when Vgs > Vth',
+    tooltipPhysics: 'Voltage-controlled switch used inside modern CPUs. Raise Gate (G) above threshold to connect Drain (D) to Source (S).',
     pins: [
       { id: 'G', label: 'G', dx: -2, dy: 0, description: 'Gate' },
       { id: 'D', label: 'D', dx: 1, dy: -2, description: 'Drain' },
@@ -416,7 +416,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'OPAMP',
-    label: 'OPAMP',
+    label: 'Op-Amp',
     shortUnit: 'Av',
     category: 'analog',
     defaultValue: 1000,
@@ -426,8 +426,8 @@ export const CATALOG: CatalogItem[] = [
     logScale: true,
     maxPowerW: 0.5,
     maxVoltageV: 24,
-    tooltipTitle: 'Operational Amplifier',
-    tooltipPhysics: 'Differential Amplifier Vout = Av · (V+ − V−)',
+    tooltipTitle: 'Op-Amp (Amplifier)',
+    tooltipPhysics: 'Compares + and − inputs and amplifies the difference. Used to boost weak sensor signals or build comparators.',
     pins: [
       { id: 'INP', label: '+', dx: -2, dy: -1, description: 'Non-Inverting (+)' },
       { id: 'INN', label: '−', dx: -2, dy: 1, description: 'Inverting (−)' },
@@ -438,7 +438,7 @@ export const CATALOG: CatalogItem[] = [
   // DIGITAL GATES & FPGA
   {
     type: 'LOGIC_IN',
-    label: 'BIT 0/1',
+    label: '0 / 1 Bit',
     shortUnit: '',
     category: 'digital',
     defaultValue: 1,
@@ -447,15 +447,15 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 1,
     maxPowerW: 0.5,
     maxVoltageV: 15,
-    tooltipTitle: 'Interactive Digital Bit (0 / 1)',
-    tooltipPhysics: 'Click on canvas or sidebar to toggle logic 0 (0V) and logic 1 (+5V)',
+    tooltipTitle: 'Digital Input (0 or 1)',
+    tooltipPhysics: 'Click on the board to flip between 0 (0V / OFF) and 1 (5V / ON). Great for testing gates and FPGAs.',
     pins: [
       { id: 'Y', label: 'OUT', dx: 2, dy: 0, description: 'Digital Bit Output (0V / 5V)' },
     ],
   },
   {
     type: 'CLK',
-    label: 'CLK',
+    label: 'Clock',
     shortUnit: 'Hz',
     category: 'digital',
     defaultValue: 2,
@@ -464,8 +464,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.5,
     maxPowerW: 0.5,
     maxVoltageV: 15,
-    tooltipTitle: 'Digital Clock Oscillator',
-    tooltipPhysics: 'Generates 0V / 5V square wave clock signal',
+    tooltipTitle: 'Clock Pulse Generator',
+    tooltipPhysics: 'Ticks steadily between 0V and 5V like a metronome to step counters, flip-flops, and shift registers.',
     pins: [
       { id: 'Y', label: 'CLK', dx: 2, dy: 0, description: '5V Square Wave Clock Output' },
     ],
@@ -481,8 +481,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.25,
     maxVoltageV: 14,
-    tooltipTitle: 'AND Logic Gate',
-    tooltipPhysics: 'Output Y = 1 only when both A = 1 and B = 1',
+    tooltipTitle: 'AND Gate',
+    tooltipPhysics: 'Outputs 1 (5V) only when BOTH input A and input B are 1.',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: -1, description: 'Input A' },
       { id: 'B', label: 'B', dx: -2, dy: 1, description: 'Input B' },
@@ -500,8 +500,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.25,
     maxVoltageV: 14,
-    tooltipTitle: 'OR Logic Gate',
-    tooltipPhysics: 'Output Y = 1 when A = 1 or B = 1',
+    tooltipTitle: 'OR Gate',
+    tooltipPhysics: 'Outputs 1 (5V) if EITHER input A or input B (or both) is 1.',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: -1, description: 'Input A' },
       { id: 'B', label: 'B', dx: -2, dy: 1, description: 'Input B' },
@@ -519,8 +519,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.25,
     maxVoltageV: 14,
-    tooltipTitle: 'NOT Inverter Gate',
-    tooltipPhysics: 'Inverts digital state: Y = ¬A',
+    tooltipTitle: 'NOT Gate (Inverter)',
+    tooltipPhysics: 'Flips the input: 1 becomes 0, and 0 becomes 1.',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: 0, description: 'Input A' },
       { id: 'Y', label: 'Y', dx: 2, dy: 0, description: 'Output Y = ¬A' },
@@ -537,8 +537,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.25,
     maxVoltageV: 14,
-    tooltipTitle: 'NAND Universal Gate',
-    tooltipPhysics: 'Output Y = ¬(A · B)',
+    tooltipTitle: 'NAND Gate',
+    tooltipPhysics: 'Opposite of AND: outputs 0 only when both inputs are 1. Any digital circuit can be built from NAND gates.',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: -1, description: 'Input A' },
       { id: 'B', label: 'B', dx: -2, dy: 1, description: 'Input B' },
@@ -556,8 +556,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.25,
     maxVoltageV: 14,
-    tooltipTitle: 'NOR Universal Gate',
-    tooltipPhysics: 'Output Y = ¬(A + B)',
+    tooltipTitle: 'NOR Gate',
+    tooltipPhysics: 'Opposite of OR: outputs 1 only when both inputs are 0.',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: -1, description: 'Input A' },
       { id: 'B', label: 'B', dx: -2, dy: 1, description: 'Input B' },
@@ -575,8 +575,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.25,
     maxVoltageV: 14,
-    tooltipTitle: 'XOR Exclusive-OR Gate',
-    tooltipPhysics: 'Output Y = 1 when inputs A and B differ (A ⊕ B)',
+    tooltipTitle: 'XOR Gate',
+    tooltipPhysics: 'Outputs 1 when inputs A and B are DIFFERENT (one is 1 and the other is 0). Key building block for binary adders.',
     pins: [
       { id: 'A', label: 'A', dx: -2, dy: -1, description: 'Input A' },
       { id: 'B', label: 'B', dx: -2, dy: 1, description: 'Input B' },
@@ -585,7 +585,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'DFF',
-    label: 'D-FF',
+    label: 'D Flip-Flop',
     shortUnit: 'V',
     category: 'digital',
     defaultValue: 5,
@@ -594,8 +594,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.25,
     maxVoltageV: 14,
-    tooltipTitle: 'Rising-Edge D Flip-Flop',
-    tooltipPhysics: 'Captures Data (D) on rising Clock (CLK ↑) edge and holds state on Q and ~Q',
+    tooltipTitle: 'D Flip-Flop (1-Bit Register)',
+    tooltipPhysics: 'Saves whatever bit is on D every time the Clock ticks upward, and holds it steady on Q.',
     pins: [
       { id: 'D', label: 'D', dx: -2, dy: -1, description: 'Data Input D' },
       { id: 'CLK', label: '>', dx: -2, dy: 1, description: 'Rising-Edge Clock Input' },
@@ -605,7 +605,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'SR_LATCH',
-    label: 'SR-FF',
+    label: 'Memory',
     shortUnit: 'V',
     category: 'digital',
     defaultValue: 5,
@@ -614,8 +614,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.25,
     maxVoltageV: 14,
-    tooltipTitle: 'Set-Reset (SR) Bistable Memory Latch',
-    tooltipPhysics: 'S = 1 latches Q = 1; R = 1 resets Q = 0; S = R = 0 holds previous memory state',
+    tooltipTitle: 'SR Memory Latch (1 Bit)',
+    tooltipPhysics: 'Stores 1 bit of memory: pulse S (Set) to remember 1, pulse R (Reset) to clear back to 0.',
     pins: [
       { id: 'S', label: 'S', dx: -2, dy: -1, description: 'Set Input (Latches Q=1)' },
       { id: 'R', label: 'R', dx: -2, dy: 1, description: 'Reset Input (Clears Q=0)' },
@@ -625,7 +625,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'COUNTER4',
-    label: 'CNT-4B',
+    label: 'Counter',
     shortUnit: 'V',
     category: 'digital',
     defaultValue: 5,
@@ -634,8 +634,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.3,
     maxVoltageV: 14,
-    tooltipTitle: '4-Bit Synchronous Binary Counter (0–15)',
-    tooltipPhysics: 'Increments 4-bit binary output (Q3 Q2 Q1 Q0) on each rising CLK edge; RST=1 clears to 0',
+    tooltipTitle: '4-Bit Binary Counter (0–15)',
+    tooltipPhysics: 'Counts up by 1 in binary on every Clock tick (0 to 15). Wire Q0–Q3 into a 7-Seg Display to watch it count.',
     pins: [
       { id: 'CLK', label: 'CLK', dx: -3, dy: -1, description: 'Rising-Edge Clock Input' },
       { id: 'RST', label: 'RST', dx: -3, dy: 1, description: 'Active-High Reset to 0' },
@@ -647,7 +647,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'SHIFT4',
-    label: 'SIPO-4',
+    label: 'Shift Reg',
     shortUnit: 'V',
     category: 'digital',
     defaultValue: 5,
@@ -656,8 +656,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.3,
     maxVoltageV: 14,
-    tooltipTitle: '4-Bit Serial-In Parallel-Out Shift Register (74HC164)',
-    tooltipPhysics: 'Shifts serial bit DIN across Q0 → Q1 → Q2 → Q3 on each rising CLK edge',
+    tooltipTitle: '4-Bit Shift Register',
+    tooltipPhysics: 'Passes a stream of 0s and 1s down a line (Q0 → Q1 → Q2 → Q3) one step per Clock tick.',
     pins: [
       { id: 'DIN', label: 'IN', dx: -3, dy: -1, description: 'Serial Data Input' },
       { id: 'CLK', label: 'CLK', dx: -3, dy: 1, description: 'Rising-Edge Shift Clock' },
@@ -669,7 +669,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'SEG7',
-    label: '7-SEG',
+    label: '7-Seg',
     shortUnit: 'HEX',
     category: 'digital',
     defaultValue: 5,
@@ -678,8 +678,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 1,
     maxPowerW: 0.4,
     maxVoltageV: 12,
-    tooltipTitle: '7-Segment Hex LED Display',
-    tooltipPhysics: 'Decodes 4-bit binary nibble (B3 B2 B1 B0) into illuminated hexadecimal glyph (0–F)',
+    tooltipTitle: '7-Segment Number Display',
+    tooltipPhysics: 'Turns 4 binary wires (1, 2, 4, 8) into a glowing number or hex digit from 0 to F.',
     pins: [
       { id: 'B0', label: '1', dx: -3, dy: -2, description: 'Bit 0 (LSB = 1)' },
       { id: 'B1', label: '2', dx: -3, dy: -1, description: 'Bit 1 (Weight = 2)' },
@@ -700,8 +700,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.1,
     maxPowerW: 0.45,
     maxVoltageV: 6.5,
-    tooltipTitle: 'FPGA Configurable Logic Block (Dual 4-Input LUT)',
-    tooltipPhysics: 'Programmable silicon Look-Up Table array mapping 4 digital inputs (I0..I3) to 2 synthesized outputs (Y0, Y1)',
+    tooltipTitle: 'FPGA Logic Block (LUT4)',
+    tooltipPhysics: 'Reprogrammable hardware chip. Uses a truth table to turn 4 inputs (I0–I3) into any custom logic on Y0 and Y1. Edit it in Labs → FPGA.',
     pins: [
       { id: 'I0', label: 'I0', dx: -3, dy: -2, description: 'FPGA LUT Input 0 (LSB)' },
       { id: 'I1', label: 'I1', dx: -3, dy: -1, description: 'FPGA LUT Input 1' },
@@ -713,7 +713,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'ARDUINO',
-    label: 'UNO',
+    label: 'Arduino',
     shortUnit: 'Hz',
     category: 'chips',
     defaultValue: 2.5,
@@ -728,8 +728,8 @@ export const CATALOG: CatalogItem[] = [
     maxPowerW: 0.2,
     maxCurrentA: 0.04, // 40mA absolute max per ATmega328P GPIO pin
     maxVoltageV: 6.0,
-    tooltipTitle: 'Arduino Uno R3 (ATmega328P, 40mA Max/Pin)',
-    tooltipPhysics: '5V/GND rails, Digital PWM outputs (D13/D11/D9, max 40mA per pin), and 10-bit Analog ADC input (A0)',
+    tooltipTitle: 'Arduino Uno Microcontroller',
+    tooltipPhysics: 'Supplies 5V/GND power and blinking digital outputs on D13, D11, D9 (max 40 mA per pin—use a resistor with LEDs!).',
     pins: [
       { id: 'VCC', label: '5V', dx: -4, dy: -2, description: '+5.0V Regulated Supply' },
       { id: 'GND', label: 'GND', dx: -4, dy: 0, description: '0V Ground Reference' },
@@ -741,7 +741,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     type: 'IC555',
-    label: '555',
+    label: '555 Timer',
     shortUnit: 'V',
     category: 'chips',
     defaultValue: 5,
@@ -750,8 +750,8 @@ export const CATALOG: CatalogItem[] = [
     stepVal: 0.5,
     maxPowerW: 0.6,
     maxVoltageV: 18,
-    tooltipTitle: 'NE555 Timer IC',
-    tooltipPhysics: 'Dual comparator (⅓Vcc & ⅔Vcc) + SR Flip-Flop + Discharge transistor',
+    tooltipTitle: 'NE555 Timer Chip',
+    tooltipPhysics: 'Classic timing chip used to make blinking lights, buzzers, and square waves using resistors and a capacitor.',
     pins: [
       { id: 'VCC', label: 'VCC', dx: -3, dy: -2, description: 'Pin 8: Supply Voltage' },
       { id: 'DIS', label: 'DIS', dx: -3, dy: 0, description: 'Pin 7: Open-Collector Discharge' },

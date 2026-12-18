@@ -733,9 +733,9 @@ export function stepCircuitPhysics(
 
           const d9High = vA0 >= thresh;
 
-          // Low output resistance so external resistor math (e.g. (5V - 1.8V)/R) is exact,
-          // while tracking exact pin current against the 40mA ATmega328P pin limit!
-          const rPin = 0.05;
+          // Realistic low output resistance so external resistor math stays accurate,
+          // while tracking pin current against the 40mA ATmega328P pin limit.
+          const rPin = 1.0;
           stampVoltageSource(G, rhs, nD13, nGnd, d13High ? railV : 0.0, rPin);
           stampVoltageSource(G, rhs, nD11, nGnd, d11High ? railV : 0.0, rPin);
           stampVoltageSource(G, rhs, nD9, nGnd, d9High ? railV : 0.0, rPin);
@@ -952,15 +952,16 @@ export function stepCircuitPhysics(
       }
       case 'ARDUINO': {
         const railV = 5.0 * surge;
-        const rPin = 0.05;
-        const v13 = comp.pinVoltages.D13 ?? 0;
-        const v11 = comp.pinVoltages.D11 ?? 0;
-        const v9 = comp.pinVoltages.D9 ?? 0;
-        const i13 = ((comp.state?.d13 ? railV : 0) - v13) / rPin;
-        const i11 = ((comp.state?.d11 ? railV : 0) - v11) / rPin;
-        const i9 = ((comp.state?.d9 ? railV : 0) - v9) / rPin;
+        const rPin = 1.0;
+        const vGnd = comp.pinVoltages.GND ?? 0;
+        const v13 = (comp.pinVoltages.D13 ?? vGnd) - vGnd;
+        const v11 = (comp.pinVoltages.D11 ?? vGnd) - vGnd;
+        const v9 = (comp.pinVoltages.D9 ?? vGnd) - vGnd;
+        const i13 = comp.pinVoltages.D13 !== undefined ? ((comp.state?.d13 ? railV : 0) - v13) / rPin : 0;
+        const i11 = comp.pinVoltages.D11 !== undefined ? ((comp.state?.d11 ? railV : 0) - v11) / rPin : 0;
+        const i9 = comp.pinVoltages.D9 !== undefined ? ((comp.state?.d9 ? railV : 0) - v9) / rPin : 0;
         vDrop = v13;
-        current = Math.max(Math.abs(i13), Math.abs(i11), Math.abs(i9));
+        current = comp.blown ? 0 : Math.min(0.5, Math.max(Math.abs(i13), Math.abs(i11), Math.abs(i9)));
         break;
       }
       case 'IC555': {

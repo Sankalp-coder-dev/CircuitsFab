@@ -97,6 +97,8 @@
   let show3DDrawer = false;
   let full3D = false;
   let showBomDrawer = false;
+  let sidebarTab: "parts" | "board" = "parts";
+  let sidebarCollapsed = false;
   let physicalDrawingMode = false;
   let chipXray = true;
 
@@ -308,6 +310,7 @@
     title: string;
     detail: string;
     metrics?: string;
+    alert?: string;
     x: number;
     y: number;
   } | null = null;
@@ -317,11 +320,13 @@
     title: string,
     detail: string,
     metrics?: string,
+    alert?: string,
   ) {
     hoverInfo = {
       title,
       detail,
       metrics,
+      alert,
       x: e.clientX,
       y: e.clientY,
     };
@@ -1901,9 +1906,9 @@ endmodule`;
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
       >
-        <option value="realistic">REALISTIC</option>
-        <option value="limited">LIMITED</option>
-        <option value="sandbox">SANDBOX</option>
+        <option value="realistic">Realistic</option>
+        <option value="limited">Limited</option>
+        <option value="sandbox">Sandbox</option>
       </select>
 
       <select
@@ -1979,7 +1984,7 @@ endmodule`;
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
       >
-        SHARE
+        Share
       </button>
 
       <div class="export-wrap">
@@ -1995,7 +2000,7 @@ endmodule`;
           on:mousemove={moveHover}
           on:mouseleave={clearHover}
         >
-          EXPORT
+          Export
         </button>
         {#if showExportMenu}
           <div class="export-menu">
@@ -2455,50 +2460,53 @@ endmodule`;
 
 {#if activeSubpage === "circuit"}
   <main class="workspace">
-    <!-- LEFT DESMOS SIDEBAR -->
+    <!-- LEFT VISUAL SIDEBAR -->
+    {#if !sidebarCollapsed}
     <aside class="desmos-sidebar">
+      <div class="sidebar-mode-bar">
+        <button
+          class="sidebar-mode-btn"
+          class:active={sidebarTab === "parts"}
+          on:click={() => (sidebarTab = "parts")}
+        >
+          + Parts
+        </button>
+        <button
+          class="sidebar-mode-btn"
+          class:active={sidebarTab === "board"}
+          on:click={() => (sidebarTab = "board")}
+        >
+          Board ({components.length})
+        </button>
+        <button
+          class="sidebar-collapse-btn"
+          title="Hide sidebar"
+          aria-label="Hide sidebar"
+          on:click={() => (sidebarCollapsed = true)}
+        >
+          ‹
+        </button>
+      </div>
+
+      {#if sidebarTab === "parts"}
       <div class="cat-bar">
         <button
           class:active={activeCategory === "analog"}
           on:click={() => (activeCategory = "analog")}
-          on:mouseenter={(e) =>
-            setHover(
-              e,
-              "ANALOG",
-              "Sources, Resistors, Capacitors, Inductors, Transistors (NPN/PNP/NMOS) & LEDs",
-            )}
-          on:mousemove={moveHover}
-          on:mouseleave={clearHover}
         >
-          ANALOG
+          Analog
         </button>
         <button
           class:active={activeCategory === "digital"}
           on:click={() => (activeCategory = "digital")}
-          on:mouseenter={(e) =>
-            setHover(
-              e,
-              "DIGITAL",
-              "0/1 Bits, Clock, Logic Gates (AND/OR/NOT/NAND/NOR/XOR), D Flip-Flop & 7-Seg",
-            )}
-          on:mousemove={moveHover}
-          on:mouseleave={clearHover}
         >
-          DIGITAL
+          Digital
         </button>
         <button
           class:active={activeCategory === "chips"}
           on:click={() => (activeCategory = "chips")}
-          on:mouseenter={(e) =>
-            setHover(
-              e,
-              "CHIPS & MCU",
-              "FPGA LUT4, Open-Source Arduino Uno R3, NE555 Timer & Custom ICs",
-            )}
-          on:mousemove={moveHover}
-          on:mouseleave={clearHover}
         >
-          CHIPS
+          Chips
         </button>
       </div>
 
@@ -3162,8 +3170,8 @@ endmodule`;
           {/each}
         {/if}
       </div>
-
-      <!-- DESMOS EXPRESSION CARDS -->
+      {:else}
+      <!-- BOARD INSPECTOR LIST -->
       <div class="expression-list">
         {#each components as comp, idx (comp.id)}
           {@const cat = getCatalogItem(comp.type)}
@@ -3177,13 +3185,14 @@ endmodule`;
             on:mouseenter={(e) =>
               setHover(
                 e,
-                `${comp.label} (${cat.tooltipTitle})`,
+                `${comp.label} · ${cat.tooltipTitle}`,
+                cat.tooltipPhysics,
+                `${formatElec(vPrimary, "V")}  ·  ${formatElec(comp.branchCurrent, "A")}  ·  ${formatElec(comp.power, "W")}  ·  ${(comp.tempC ?? 25).toFixed(0)}°C`,
                 comp.blown
-                  ? `FAILURE: ${comp.failureReason}`
+                  ? `Burned out: ${comp.failureReason}. Click Fix or raise resistance.`
                   : comp.failureReason
-                    ? `WARNING: ${comp.failureReason}`
-                    : cat.tooltipPhysics,
-                `V = ${formatElec(vPrimary, "V")} | I = ${formatElec(comp.branchCurrent, "A")} | P = ${formatElec(comp.power, "W")} | T = ${(comp.tempC ?? 25).toFixed(0)}°C`,
+                    ? `Warning: ${comp.failureReason}`
+                    : undefined,
               )}
             on:mousemove={moveHover}
             on:mouseleave={clearHover}
@@ -3358,7 +3367,18 @@ endmodule`;
           </div>
         {/each}
       </div>
+      {/if}
     </aside>
+    {:else}
+      <button
+        class="sidebar-expand-tab"
+        title="Show sidebar"
+        aria-label="Show sidebar"
+        on:click={() => (sidebarCollapsed = false)}
+      >
+        ›
+      </button>
+    {/if}
 
     <!-- RIGHT STAGE: 2D Canvas + Interactive Guided Tutorial Dock + Collapsible 3D Drawer -->
     <section class="canvas-stage">
@@ -3462,75 +3482,47 @@ endmodule`;
             </div>
           {/if}
 
-          <!-- Unified Non-Overlapping Top Canvas Bar -->
+          <!-- Clean Floating Top Canvas Toolbar -->
           <div class="canvas-top-bar" class:shifted-down={showTutorialBar}>
             <div class="canvas-top-pills">
-              <button
-                class="mini-pill"
-                class:active={!physicalDrawingMode}
-                on:click={() => (physicalDrawingMode = false)}
-                on:mouseenter={(e) =>
-                  setHover(
-                    e,
-                    "SCHEMATIC DIAGRAM",
-                    "Standard IEEE 2D circuit diagram symbols",
-                  )}
-                on:mousemove={moveHover}
-                on:mouseleave={clearHover}
-              >
-                2D
-              </button>
-              <button
-                class="mini-pill"
-                class:active={physicalDrawingMode}
-                on:click={() => (physicalDrawingMode = true)}
-                on:mouseenter={(e) =>
-                  setHover(
-                    e,
-                    "CHIP & PACKAGE DRAWING",
-                    "Physical component drawings & internal silicon die cutaway",
-                  )}
-                on:mousemove={moveHover}
-                on:mouseleave={clearHover}
-              >
-                PKG
-              </button>
-              <button
-                class="mini-pill"
-                class:active={chipXray}
-                on:click={() => (chipXray = !chipXray)}
-                on:mouseenter={(e) =>
-                  setHover(
-                    e,
-                    "SILICON DIE X-RAY",
-                    "Toggle internal chip wafer & bond wire drawing",
-                  )}
-                on:mousemove={moveHover}
-                on:mouseleave={clearHover}
-              >
-                DIE
-              </button>
+              <div class="seg-group" role="group" aria-label="View style">
+                <button
+                  class="seg-btn"
+                  class:active={!physicalDrawingMode}
+                  on:click={() => (physicalDrawingMode = false)}
+                >
+                  Schematic
+                </button>
+                <button
+                  class="seg-btn"
+                  class:active={physicalDrawingMode}
+                  on:click={() => (physicalDrawingMode = true)}
+                >
+                  Parts
+                </button>
+              </div>
+              {#if physicalDrawingMode}
+                <button
+                  class="mini-pill"
+                  class:active={chipXray}
+                  on:click={() => (chipXray = !chipXray)}
+                >
+                  X-Ray
+                </button>
+              {/if}
               <button
                 class="mini-pill"
                 class:active={showScope}
                 on:click={() => (showScope = !showScope)}
-                on:mouseenter={(e) =>
-                  setHover(
-                    e,
-                    "OSCILLOSCOPE",
-                    "Toggle bottom-right live waveform graph",
-                  )}
-                on:mousemove={moveHover}
-                on:mouseleave={clearHover}
               >
-                ∿
+                Scope
               </button>
               <button
                 class="mini-pill"
                 class:active={showBomDrawer}
                 on:click={() => (showBomDrawer = !showBomDrawer)}
               >
-                BOM
+                Parts List
               </button>
               <button
                 class="mini-pill"
@@ -3549,131 +3541,98 @@ endmodule`;
                   showToast(`Tidied ${components.length} components`);
                 }}
               >
-                ⊞
-              </button>
-              <button
-                class="mini-pill"
-                on:click={cleanUnconnectedParts}
-                on:mouseenter={(e) =>
-                  setHover(
-                    e,
-                    "CLEAN UNWIRED PARTS",
-                    "Remove any floating, unconnected components sitting on the board",
-                  )}
-                on:mousemove={moveHover}
-                on:mouseleave={clearHover}
-              >
-                ⌫
+                Tidy
               </button>
               <button
                 class="mini-pill"
                 class:active={showElectrons}
                 on:click={() => (showElectrons = !showElectrons)}
               >
-                ⚡
+                Flow
               </button>
-              <label class="speed-slider-pill" title="Electron & simulation speed">
-                <span>{simSpeed.toFixed(1)}x</span>
-                <input
-                  type="range"
-                  min="0.5"
-                  max="1.5"
-                  step="0.5"
-                  bind:value={simSpeed}
-                  aria-label="Electron speed"
-                />
-              </label>
+              {#if showElectrons}
+                <label class="speed-slider-pill" title="Current flow speed">
+                  <span>{simSpeed.toFixed(1)}x</span>
+                  <input
+                    type="range"
+                    min="0.5"
+                    max="1.5"
+                    step="0.5"
+                    bind:value={simSpeed}
+                    aria-label="Current flow speed"
+                  />
+                </label>
+              {/if}
             </div>
-
-            {#if selectedComp}
-              <div class="selected-toolbar">
-                <span class="sel-title">{selectedComp.label}</span>
-                {#if selectedComp.blown}
-                  <button
-                    class="sel-btn fix-pill-btn"
-                    on:click={() => repairComponent(selectedComp.id)}
-                    on:mouseenter={(e) =>
-                      setHover(
-                        e,
-                        "REPAIR COMPONENT",
-                        "Restore this burned-out component (upgrades low-Ohm resistor to 220Ω)",
-                      )}
-                    on:mousemove={moveHover}
-                    on:mouseleave={clearHover}
-                  >
-                    REPAIR PART
-                  </button>
-                {/if}
-                <button
-                  class="sel-btn"
-                  on:click={() => autoWireComponent(selectedComp.id)}
-                  on:mouseenter={(e) =>
-                    setHover(
-                      e,
-                      "AUTO-WIRE COMPONENT",
-                      "Automatically connect open pins to nearest circuit nodes",
-                    )}
-                  on:mousemove={moveHover}
-                  on:mouseleave={clearHover}
-                >
-                  AUTO-WIRE
-                </button>
-                <button
-                  class="sel-btn"
-                  on:click={() => rotateComponent(selectedComp.id)}
-                  on:mouseenter={(e) =>
-                    setHover(
-                      e,
-                      "ROTATE 90° [R]",
-                      "Rotate component on the board",
-                    )}
-                  on:mousemove={moveHover}
-                  on:mouseleave={clearHover}
-                >
-                  ↻ ROTATE
-                </button>
-                {#if selectedComp.type === "LED" || selectedComp.type === "DIODE" || selectedComp.type === "ZENER" || selectedComp.type === "VDC" || selectedComp.type === "BUZZER"}
-                  <button
-                    class="sel-btn"
-                    on:click={() => flipPolarity(selectedComp.id)}
-                    on:mouseenter={(e) =>
-                      setHover(
-                        e,
-                        "FLIP + / − POLARITY",
-                        "Reverse Anode (+) and Cathode (−) orientation",
-                      )}
-                    on:mousemove={moveHover}
-                    on:mouseleave={clearHover}
-                  >
-                    ⇄ FLIP +/−
-                  </button>
-                {/if}
-                <button
-                  class="sel-btn danger-text"
-                  on:click={() => deleteComponent(selectedComp.id)}
-                >
-                  ✕
-                </button>
-              </div>
-            {/if}
 
             {#if !show3DDrawer}
               <button
                 class="open-3d-tab"
                 on:click={() => (show3DDrawer = true)}
-                on:mouseenter={(e) =>
-                  setHover(
-                    e,
-                    "OPEN 3D PCB VIEW",
-                    "View your circuit as an interactive 3D FR-4 PCB and download it as .stl",
-                  )}
-                on:mousemove={moveHover}
-                on:mouseleave={clearHover}
               >
-                ◀ 3D PCB
+                3D Board
               </button>
             {/if}
           </div>
+
+          {#if selectedComp}
+            {@const selCat = getCatalogItem(selectedComp.type)}
+            <div class="selected-dock">
+              <span class="sel-title">{selectedComp.label}</span>
+              {#if selCat.maxVal > selCat.minVal && selectedComp.type !== "SW" && selectedComp.type !== "LOGIC_IN" && selectedComp.type !== "SEG7"}
+                <span class="sel-val">{formatElec(selectedComp.value, selCat.shortUnit)}</span>
+                <input
+                  class="sel-slider"
+                  type="range"
+                  min={selCat.logScale ? 0 : selCat.minVal}
+                  max={selCat.logScale ? 100 : selCat.maxVal}
+                  step={selCat.logScale ? 1 : selCat.stepVal}
+                  value={toSliderVal(selectedComp, selCat)}
+                  on:input={(e) => {
+                    const raw = parseFloat(e.currentTarget.value);
+                    selectedComp.value = fromSliderVal(raw, selCat);
+                    components = [...components];
+                  }}
+                  aria-label="Component value"
+                />
+              {/if}
+              {#if selectedComp.blown}
+                <button
+                  class="sel-btn fix-pill-btn"
+                  on:click={() => repairComponent(selectedComp.id)}
+                >
+                  Fix
+                </button>
+              {/if}
+              <button
+                class="sel-btn"
+                on:click={() => autoWireComponent(selectedComp.id)}
+              >
+                Auto-Wire
+              </button>
+              <button
+                class="sel-btn"
+                on:click={() => rotateComponent(selectedComp.id)}
+              >
+                Rotate
+              </button>
+              {#if selectedComp.type === "LED" || selectedComp.type === "DIODE" || selectedComp.type === "ZENER" || selectedComp.type === "VDC" || selectedComp.type === "BUZZER"}
+                <button
+                  class="sel-btn"
+                  on:click={() => flipPolarity(selectedComp.id)}
+                >
+                  Flip +/−
+                </button>
+              {/if}
+              <button
+                class="sel-btn danger-text"
+                title="Delete component"
+                on:click={() => deleteComponent(selectedComp.id)}
+              >
+                ✕
+              </button>
+            </div>
+          {/if}
 
           <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
           <svg
@@ -3854,13 +3813,14 @@ endmodule`;
                   on:mouseenter={(e) =>
                     setHover(
                       e,
-                      `${comp.label} — ${cat.tooltipTitle}`,
+                      `${comp.label} · ${cat.tooltipTitle}`,
+                      cat.tooltipPhysics,
+                      `${formatElec(getCompPrimaryVoltage(comp), "V")}  ·  ${formatElec(comp.branchCurrent, "A")}  ·  ${formatElec(comp.power, "W")}  ·  ${(comp.tempC ?? 25).toFixed(0)}°C`,
                       comp.blown
-                        ? `BLOWN: ${comp.failureReason}`
+                        ? `Burned out: ${comp.failureReason}. Click Fix or raise resistance.`
                         : comp.failureReason
-                          ? `WARNING: ${comp.failureReason}`
-                          : cat.tooltipPhysics,
-                      `V = ${formatElec(getCompPrimaryVoltage(comp), "V")} | I = ${formatElec(comp.branchCurrent, "A")} | P = ${formatElec(comp.power, "W")} | T = ${(comp.tempC ?? 25).toFixed(0)}°C`,
+                          ? `Warning: ${comp.failureReason}`
+                          : undefined,
                     )}
                   on:mousemove={moveHover}
                   on:mouseleave={clearHover}
@@ -6884,17 +6844,20 @@ endmodule`;
   <div class="status-toast">{statusToast}</div>
 {/if}
 
-<!-- FLOATING HOVER TOOLTIP HUD (Calibri 15px+) -->
+<!-- FLOATING VISUAL INSPECTOR TOOLTIP -->
 {#if hoverInfo}
   <div
     class="hover-hud"
     style="left: {Math.min(
-      window.innerWidth - 340,
+      window.innerWidth - 300,
       hoverInfo.x + 16,
-    )}px; top: {Math.min(window.innerHeight - 130, hoverInfo.y + 16)}px"
+    )}px; top: {Math.min(window.innerHeight - 160, hoverInfo.y + 16)}px"
   >
     <div class="hud-title">{hoverInfo.title}</div>
     <div class="hud-detail">{hoverInfo.detail}</div>
+    {#if hoverInfo.alert}
+      <div class="hud-alert">{hoverInfo.alert}</div>
+    {/if}
     {#if hoverInfo.metrics}
       <div class="hud-metrics">{hoverInfo.metrics}</div>
     {/if}
@@ -7043,8 +7006,8 @@ endmodule`;
   }
 
   .desmos-sidebar {
-    width: 350px;
-    min-width: 350px;
+    width: 272px;
+    min-width: 272px;
     height: 100%;
     background-color: var(--bg-panel);
     border-right: 1px solid var(--border);
@@ -7052,25 +7015,86 @@ endmodule`;
     flex-direction: column;
   }
 
+  .sidebar-mode-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+    background-color: var(--bg-panel);
+  }
+
+  .sidebar-mode-btn {
+    flex: 1;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+
+  .sidebar-mode-btn.active {
+    background-color: var(--bg-card);
+    border-color: var(--border);
+    color: var(--ink);
+  }
+
+  .sidebar-collapse-btn {
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-panel);
+    color: var(--ink-muted);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sidebar-collapse-btn:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .sidebar-expand-tab {
+    position: fixed;
+    left: 10px;
+    top: 62px;
+    z-index: 30;
+    width: 32px;
+    height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-panel);
+    color: var(--ink);
+    font-size: 18px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    cursor: pointer;
+  }
+
   .cat-bar {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 6px 8px;
     border-bottom: 1px solid var(--border);
-    background-color: var(--bg-card);
+    background-color: var(--bg-panel);
   }
 
   .cat-bar button {
     border: none;
-    border-right: 1px solid var(--border);
-    border-radius: 0;
-    padding: 10px 4px;
-    font-size: 15px;
-    font-weight: 700;
+    border-radius: 6px;
+    padding: 6px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
     background: transparent;
-  }
-
-  .cat-bar button:last-child {
-    border-right: none;
+    cursor: pointer;
   }
 
   .cat-bar button.active {
@@ -7079,32 +7103,33 @@ endmodule`;
   }
 
   .palette-grid {
+    flex: 1;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(2, 1fr);
+    align-content: start;
+    gap: 8px;
     padding: 10px;
-    border-bottom: 1px solid var(--border);
-    background-color: var(--bg-card);
-    max-height: 225px;
+    background-color: var(--bg-canvas);
     overflow-y: auto;
   }
 
   .palette-tile {
-    padding: 6px 4px;
+    padding: 10px 6px 8px;
     background-color: var(--bg-panel);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 8px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 5px;
     cursor: grab;
+    transition: border-color 0.12s ease, transform 0.12s ease;
   }
 
   .palette-tile:hover {
-    background-color: var(--peach-banner);
-    border-color: var(--ink);
+    border-color: var(--blue);
+    transform: translateY(-1px);
   }
 
   .tile-drawing {
@@ -7116,11 +7141,12 @@ endmodule`;
   }
 
   .tile-label {
-    font-size: 15px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
   }
 
-  /* DESMOS EXPRESSION CARDS */
+  /* BOARD INSPECTOR CARDS */
   .expression-list {
     flex: 1;
     overflow-y: auto;
@@ -7134,7 +7160,7 @@ endmodule`;
   }
 
   .expr-card.selected {
-    background-color: #fff9f5;
+    background-color: #f8fbff;
   }
 
   .expr-card.blown-card {
@@ -7142,12 +7168,12 @@ endmodule`;
   }
 
   .expr-gutter {
-    width: 34px;
-    min-width: 34px;
+    width: 28px;
+    min-width: 28px;
     border: none;
     border-right: 1px solid var(--border);
     border-radius: 0;
-    font-size: 15px;
+    font-size: 12px;
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -7156,18 +7182,20 @@ endmodule`;
 
   .expr-body {
     flex: 1;
-    padding: 10px 12px;
+    min-width: 0;
+    padding: 8px 10px;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
   }
 
   .expr-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 4px;
   }
 
   .expr-equation {
@@ -8599,38 +8627,111 @@ endmodule`;
     color: var(--ink-muted);
   }
 
-  /* HOVER TOOLTIP HUD */
+  /* CRISP LIGHT INSPECTOR HOVER CARD */
   .hover-hud {
     position: fixed;
     z-index: 100;
-    max-width: 320px;
-    background-color: var(--ink);
-    color: #ffffff;
-    border-radius: 8px;
-    padding: 10px 12px;
+    max-width: 280px;
+    background-color: #ffffff;
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+    padding: 11px 13px;
     pointer-events: none;
   }
 
   .hud-title {
-    font-size: 16px;
+    font-size: 13px;
     font-weight: 700;
-    color: var(--peach-banner);
+    color: var(--ink);
     margin-bottom: 4px;
   }
 
   .hud-detail {
-    font-size: 15px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink-muted);
+  }
+
+  .hud-alert {
+    margin-top: 7px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background-color: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    font-size: 12px;
+    font-weight: 600;
     line-height: 1.35;
-    color: #f0f3f6;
   }
 
   .hud-metrics {
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px solid #3b434b;
-    font-size: 15px;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid var(--border);
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--blue);
+  }
+
+  .seg-group {
+    display: inline-flex;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 2px;
+    pointer-events: auto;
+  }
+
+  .seg-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+
+  .seg-btn.active {
+    background: var(--bg-panel);
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  }
+
+  .selected-dock {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 24;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    padding: 7px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 32px);
+    flex-wrap: wrap;
+  }
+
+  .sel-val {
+    font-size: 12.5px;
     font-weight: 700;
-    color: #56d364;
+    font-variant-numeric: tabular-nums;
+    color: var(--blue);
+    min-width: 52px;
+  }
+
+  .sel-slider {
+    width: 96px;
+    accent-color: var(--blue);
+    cursor: pointer;
   }
 
   /* MOBILE & TABLET RESPONSIVE LAYOUT */
