@@ -1848,21 +1848,12 @@ endmodule`;
     <div
       class="brand-pill"
       role="presentation"
-      on:click={() => {
-        brandClickCount += 1;
-        if (brandClickCount >= 5) {
-          brandClickCount = 0;
-          showToast("Magic smoke contained. (Good thing this is a simulator.)");
-        }
-        activeSubpage = "home";
-      }}
       on:click={() => (activeSubpage = "home")}
       on:mouseenter={(e) =>
         setHover(
           e,
-          "CircuitFab CIRCUIT & SILICON STUDIO",
-          "Interactive MNA Circuit Solver, FPGA LUT4 Synthesizer, Low-Level Compiler & Stress Chamber",
-          "MNA Circuit Solver, FPGA LUT4 Synthesizer, Low-Level Compiler & Stress Chamber",
+          "CircuitFab",
+          "Return to the home screen.",
         )}
       on:mousemove={moveHover}
       on:mouseleave={clearHover}
@@ -1922,8 +1913,8 @@ endmodule`;
         on:mouseenter={(e) =>
           setHover(
             e,
-            "PHYSICS & BURNOUT SETTINGS",
-            "REALISTIC: Exact Shockley/Ebers-Moll physics + hardware burnout (e.g. 25Ω on 5V LED = 124.5mA blows LED & Arduino pin). LIMITED: Exact physics + overload warnings without destroying parts. SANDBOX: Ideal textbook models, no burnout.",
+            "Simulation Mode",
+            "Realistic: parts can burn out if overloaded. Limited: shows warnings without breaking parts. Sandbox: ideal parts that never break.",
           )}
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
@@ -1943,8 +1934,8 @@ endmodule`;
         on:mouseenter={(e) =>
           setHover(
             e,
-            "CIRCUIT PRESETS",
-            "Load a pre-wired analog, Arduino, or FPGA circuit",
+            "Starter Circuits",
+            "Load a working example circuit onto the board.",
           )}
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
@@ -1962,13 +1953,13 @@ endmodule`;
           on:mouseenter={(e) =>
             setHover(
               e,
-              "REPAIR BLOWN PARTS",
-              "Restore burned-out components and reset surge",
+              "Repair All",
+              "Fix burned-out parts and reset overloads.",
             )}
           on:mousemove={moveHover}
           on:mouseleave={clearHover}
         >
-          REPAIR ({blownCount})
+          Repair ({blownCount})
         </button>
       {/if}
 
@@ -1978,7 +1969,7 @@ endmodule`;
         disabled={undoStack.length === 0}
         on:click={undo}
         on:mouseenter={(e) =>
-          setHover(e, "UNDO [Ctrl/Cmd+Z]", "Undo last circuit edit")}
+          setHover(e, "Undo", "Undo the last change (Ctrl/Cmd+Z).")}
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
       >
@@ -1991,7 +1982,7 @@ endmodule`;
         disabled={redoStack.length === 0}
         on:click={redo}
         on:mouseenter={(e) =>
-          setHover(e, "REDO [Ctrl/Cmd+Shift+Z]", "Redo circuit edit")}
+          setHover(e, "Redo", "Redo the last change (Ctrl/Cmd+Shift+Z).")}
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
       >
@@ -2002,7 +1993,7 @@ endmodule`;
         class="ctrl-btn"
         on:click={copyShareUrl}
         on:mouseenter={(e) =>
-          setHover(e, "SHARE URL", "Copy shareable circuit link to clipboard")}
+          setHover(e, "Share", "Copy a link to this circuit.")}
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
       >
@@ -2016,8 +2007,8 @@ endmodule`;
           on:mouseenter={(e) =>
             setHover(
               e,
-              "EXPORT",
-              "Download SPICE (.cir), Arduino (.ino), Verilog (.v), SVG, or PNG",
+              "Export",
+              "Save your circuit as JSON, 3D STL, image, or code.",
             )}
           on:mousemove={moveHover}
           on:mouseleave={clearHover}
@@ -2125,8 +2116,8 @@ endmodule`;
         on:mouseenter={(e) =>
           setHover(
             e,
-            running ? "PAUSE [SPACE]" : "RUN [SPACE]",
-            "Toggle real-time physics solver",
+            running ? "Pause" : "Run",
+            "Pause or resume the live circuit simulation (Space).",
           )}
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
@@ -2139,7 +2130,7 @@ endmodule`;
         aria-label="Clear board"
         on:click={clearBoard}
         on:mouseenter={(e) =>
-          setHover(e, "CLEAR", "Clear all components and wires")}
+          setHover(e, "Clear Board", "Remove all parts and wires from the board.")}
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
       >
@@ -3729,9 +3720,9 @@ endmodule`;
                     on:mouseenter={(e) =>
                       setHover(
                         e,
-                        "WIRE TRACE",
-                        "Click wire to remove connection",
-                        `V = ${formatElec(w.voltage, "V")} | I = ${formatElec(w.current, "A")}`,
+                        "Wire",
+                        "Click to disconnect this wire.",
+                        `${formatElec(w.voltage, "V")}  ·  ${formatElec(w.current, "A")}`,
                       )}
                     on:mousemove={moveHover}
                     on:mouseleave={clearHover}
@@ -5550,8 +5541,8 @@ endmodule`;
           on:mouseenter={(e) =>
             setHover(
               e,
-              "3D CIRCUIT BOARD VIEW",
-              "Drag to orbit 360° · Shift+Drag to pan · Scroll to zoom",
+              "3D Board",
+              "Drag to rotate, Shift+Drag to pan, Scroll to zoom.",
             )}
           on:mousemove={moveHover}
           on:mouseleave={clearHover}

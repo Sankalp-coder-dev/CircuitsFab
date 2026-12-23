@@ -11,8 +11,8 @@ export const TRACE_COLORS = [
 
 export const FPGA_PROFILES: Record<string, { label: string; desc: string; lutY0: number; lutY1: number; verilog: string }> = {
   'FULL-ADD': {
-    label: 'FULL-ADD',
-    desc: '1-Bit Full Adder CLB: Y0 = I0 ^ I1 ^ I2 (Sum), Y1 = Majority(I0, I1, I2) (Carry Out)',
+    label: 'Full Adder',
+    desc: 'Adds three binary bits (I0, I1, I2) and outputs the Sum on Y0 and Carry on Y1.',
     lutY0: 0b1001011010010110,
     lutY1: 0b1110100011101000,
     verilog: `// Open-Source iCE40 FPGA LUT4 Full Adder
@@ -25,8 +25,8 @@ module fpga_clb (
 endmodule`,
   },
   'PARITY-4': {
-    label: 'PARITY-4',
-    desc: '4-Input Even/Odd Parity Generator: Y0 = Odd Parity, Y1 = Even Parity',
+    label: 'Parity Check',
+    desc: 'Checks whether an odd or even number of inputs are turned on.',
     lutY0: 0b0110100110010110,
     lutY1: 0b1001011001101001,
     verilog: `// 4-Bit Parity Generator & Checker
@@ -39,8 +39,8 @@ module fpga_clb (
 endmodule`,
   },
   'MUX-2TO1': {
-    label: 'MUX-2:1',
-    desc: '2-to-1 Multiplexer: I2 selects between I0 (when I2=0) and I1 (when I2=1)',
+    label: '2-to-1 Selector',
+    desc: 'Uses I2 like a switch to pick between input I0 or input I1.',
     lutY0: 0b1100101011001010,
     lutY1: 0b0011010100110101,
     verilog: `// 2-to-1 Digital Multiplexer
@@ -53,8 +53,8 @@ module fpga_clb (
 endmodule`,
   },
   'ALU-LOGIC': {
-    label: 'ALU-SLICE',
-    desc: 'Programmable ALU Slice: Y0 = (I0 & I1) ^ I2, Y1 = (I0 | I1) & ~I3',
+    label: 'Logic ALU',
+    desc: 'Combines inputs with AND, OR, and XOR logic like a tiny slice of a processor.',
     lutY0: 0b0111100001111000,
     lutY1: 0b0000000011101110,
     verilog: `// Bit-Slice Logic ALU
@@ -728,8 +728,8 @@ export const CATALOG: CatalogItem[] = [
     maxPowerW: 0.2,
     maxCurrentA: 0.04, // 40mA absolute max per ATmega328P GPIO pin
     maxVoltageV: 6.0,
-    tooltipTitle: 'Arduino Uno Microcontroller',
-    tooltipPhysics: 'Supplies 5V/GND power and blinking digital outputs on D13, D11, D9 (max 40 mA per pin—use a resistor with LEDs!).',
+    tooltipTitle: 'Arduino Uno',
+    tooltipPhysics: 'A small programmable computer board. Gives 5V power and switches pins D13, D11, and D9 on and off to drive lights or transistors (keep pin current under 40 mA).',
     pins: [
       { id: 'VCC', label: '5V', dx: -4, dy: -2, description: '+5.0V Regulated Supply' },
       { id: 'GND', label: 'GND', dx: -4, dy: 0, description: '0V Ground Reference' },
