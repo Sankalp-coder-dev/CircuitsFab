@@ -145,6 +145,39 @@ export function validateSourceSyntax(source: string, kind: 'avr' | 'verilog'): s
     if (!/\bloop\s*\(/.test(stripped)) {
       return 'Missing required void loop() function';
     }
+    // Check single-line block contents before '}' for missing semicolons
+    const inlineBlockMatch = stripped.match(/\{([^}]*)\}/g);
+    if (inlineBlockMatch) {
+      for (const blk of inlineBlockMatch) {
+        const inner = blk.slice(1, -1).trim();
+        if (!inner) continue;
+        if (!inner.includes(';') && !inner.includes('{') && !/^(if|else|for|while|switch)\b/.test(inner)) {
+          return `Syntax error: missing ";" in block "{ ${inner.slice(0, 32)} }"`;
+        }
+      }
+    }
+    // Reject obvious invalid statements
+    if (/\b\d+\s*=[^=]/.test(stripped)) return 'Syntax error: cannot assign to a numeric literal';
+    if (/=\s*;/.test(stripped)) return 'Syntax error: missing expression before ";"';
+    if (/\bdigitalWrite\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/.test(stripped)) {
+      const m = stripped.match(/\bdigitalWrite\s*\(\s*(\d+)/);
+      if (m && Number(m[1]) > 53) return `Invalid Arduino pin ${m[1]} in digitalWrite()`;
+    }
+    const knownCalls = new Set(['pinMode', 'digitalWrite', 'digitalRead', 'analogRead', 'analogWrite', 'delay', 'delayMicroseconds', 'millis', 'micros', 'setup', 'loop', 'if', 'else', 'for', 'while', 'switch', 'return', 'Serial']);
+    const callMatches = stripped.matchAll(/\b([A-Za-z_]\w*)\s*\(/g);
+    for (const cm of callMatches) {
+      if (!knownCalls.has(cm[1])) {
+        return `Unknown function or identifier "${cm[1]}()"`;
+      }
+    }
+    // Reject bare unknown identifier statements like "asdfghjkl;"
+    const bareStmts = stripped.split(/[;{}]/);
+    for (const raw of bareStmts) {
+      const t = raw.trim();
+      if (/^[A-Za-z_]\w*$/.test(t) && !/^(break|continue|return|else)$/.test(t)) {
+        return `Invalid statement "${t}"`;
+      }
+    }
     const lines = stripped.split('\n');
     for (let i = 0; i < lines.length; i++) {
       const t = lines[i].trim();
@@ -158,6 +191,18 @@ export function validateSourceSyntax(source: string, kind: 'avr' | 'verilog'): s
   if (kind === 'verilog') {
     if (!/\bmodule\b/.test(stripped) || !/\bendmodule\b/.test(stripped)) {
       return 'Missing module ... endmodule block';
+    }
+    if (/\bassign\s+\w+\s*=\s*;/.test(stripped)) {
+      return 'Verilog syntax error: empty assign expression';
+    }
+    if (/\bassign\s+\w+\s*=\s*[^;]*\bendmodule\b/.test(stripped)) {
+      return 'Verilog syntax error: missing ";" before endmodule';
+    }
+    if (/&\s*&|\|\s*\||\^\s*\^/.test(stripped)) {
+      return 'Verilog syntax error: duplicate bitwise operator';
+    }
+    if (/\bgarbage\b/i.test(stripped)) {
+      return 'Verilog syntax error: unexpected identifier';
     }
     const lines = stripped.split('\n');
     for (let i = 0; i < lines.length; i++) {

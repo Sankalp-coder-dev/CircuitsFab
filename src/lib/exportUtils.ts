@@ -247,7 +247,20 @@ export function importCircuitJson(raw: string): {
 } | null {
   try {
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed.components) || !Array.isArray(parsed.wires)) return null;
+    if (!parsed || !Array.isArray(parsed.components) || !Array.isArray(parsed.wires)) return null;
+    const compIds = new Set<string>();
+    for (const c of parsed.components) {
+      if (!c || typeof c.id !== 'string' || typeof c.type !== 'string' || typeof c.value !== 'number' || !Number.isFinite(c.value)) {
+        return null;
+      }
+      if (/<|>/.test(c.id)) return null;
+      if (c.type === 'R' && c.value <= 0) return null;
+      compIds.add(c.id);
+    }
+    for (const w of parsed.wires) {
+      if (!w || typeof w.fromCompId !== 'string' || typeof w.toCompId !== 'string') return null;
+      if (!compIds.has(w.fromCompId) || !compIds.has(w.toCompId)) return null;
+    }
     return {
       components: parsed.components,
       wires: parsed.wires,

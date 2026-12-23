@@ -977,8 +977,14 @@ export function stepCircuitPhysics(
       }
     }
 
-    comp.branchCurrent = current;
-    comp.power = Math.abs(vDrop * current);
+    comp.branchCurrent = Number.isFinite(current) ? (Math.abs(current) < 1e-12 ? 0 : current) : 0;
+    comp.power = Number.isFinite(vDrop) && Number.isFinite(current) ? Math.abs(vDrop * current) : 0;
+    for (const pk of Object.keys(comp.pinVoltages)) {
+      const pv = comp.pinVoltages[pk];
+      if (!Number.isFinite(pv) || Math.abs(pv) < 1e-4) {
+        comp.pinVoltages[pk] = 0;
+      }
+    }
 
     // Thermal & Datasheet Stress Evaluation
     const cat = getCatalogItem(comp.type);
