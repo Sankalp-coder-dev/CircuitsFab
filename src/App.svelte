@@ -3505,9 +3505,18 @@ endmodule`;
                 <button
                   class="mini-pill"
                   class:active={chipXray}
-                  on:click={() => (chipXray = !chipXray)}
+                  title="Show internal silicon die cutaway inside chips & transistors"
+                  on:click={() => {
+                    chipXray = !chipXray;
+                    if (show3DDrawer) render3DViewport();
+                    showToast(
+                      chipXray
+                        ? "X-Ray on: showing internal silicon dies"
+                        : "X-Ray off: showing outer packages",
+                    );
+                  }}
                 >
-                  X-Ray
+                  {chipXray ? "X-Ray: On" : "X-Ray: Off"}
                 </button>
               {/if}
               <button
