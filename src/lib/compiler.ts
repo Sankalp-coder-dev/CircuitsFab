@@ -159,6 +159,9 @@ export function validateSourceSyntax(source: string, kind: 'avr' | 'verilog'): s
     // Reject obvious invalid statements
     if (/\b\d+\s*=[^=]/.test(stripped)) return 'Syntax error: cannot assign to a numeric literal';
     if (/=\s*;/.test(stripped)) return 'Syntax error: missing expression before ";"';
+    if (/\bwhile\s*\(\s*(1|true)\s*\)\s*\{\s*\}/.test(stripped)) {
+      return 'Warning: infinite empty while(1) {} loop detected';
+    }
     if (/\bdigitalWrite\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/.test(stripped)) {
       const m = stripped.match(/\bdigitalWrite\s*\(\s*(\d+)/);
       if (m && Number(m[1]) > 53) return `Invalid Arduino pin ${m[1]} in digitalWrite()`;
