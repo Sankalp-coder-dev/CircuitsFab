@@ -685,20 +685,42 @@
 
   function repairComponent(id: string) {
     pushHistory();
-    stressConfig.repairGraceUntil = simTime + 0.08;
+    const target = components.find((c) => c.id === id);
+    const hadOvercurrent = Boolean(
+      target?.failureReason?.includes("OVERCURRENT") ||
+        target?.failureReason?.includes("OVER-POWER"),
+    );
+    if (stressConfig.voltageSurge > 1.05) stressConfig.voltageSurge = 1.0;
+    if (stressConfig.ambientTempC > 40) stressConfig.ambientTempC = 25;
+    if (stressConfig.emiNoiseV > 0) stressConfig.emiNoiseV = 0;
+    if (stressConfig.clockOverdrive > 1.05) stressConfig.clockOverdrive = 1.0;
+    stressConfig.repairGraceUntil = simTime + 0.5;
+
+    let upgraded = 0;
     components = components.map((c) => {
-      if (c.id !== id) return c;
-      const safeVal = c.type === "R" && c.value < 220 ? 220 : c.value;
-      return {
-        ...c,
-        value: safeVal,
-        blown: false,
-        failureReason: undefined,
-        tempC: 25,
-        stressRatio: 0,
-      };
+      if (c.id === id) {
+        const safeVal = c.type === "R" && c.value < 220 ? 220 : c.value;
+        if (safeVal !== c.value) upgraded++;
+        return {
+          ...c,
+          value: safeVal,
+          blown: false,
+          failureReason: undefined,
+          tempC: 25,
+          stressRatio: 0,
+        };
+      }
+      if (hadOvercurrent && c.type === "R" && c.value < 220) {
+        upgraded++;
+        return { ...c, value: 220, tempC: 25, stressRatio: 0 };
+      }
+      return c;
     });
-    showToast("Component repaired");
+    showToast(
+      upgraded > 0
+        ? `Repaired and raised ${upgraded} resistor(s) to 220Ω to prevent re-blow`
+        : "Component repaired & stress conditions reset",
+    );
   }
 
   function repairAllComponents() {
@@ -709,7 +731,7 @@
     stressConfig.clockOverdrive = 1.0;
     stressConfig.burnoutEnabled =
       (stressConfig.physicsMode ?? "realistic") === "realistic";
-    stressConfig.repairGraceUntil = simTime + 0.08;
+    stressConfig.repairGraceUntil = simTime + 0.5;
 
     const hadOvercurrent = components.some(
       (c) =>
@@ -721,7 +743,7 @@
 
     components = components.map((c) => {
       let nextVal = c.value;
-      if (c.type === "R" && (c.blown || hadOvercurrent) && c.value < 150) {
+      if (c.type === "R" && (c.blown || hadOvercurrent) && c.value < 220) {
         nextVal = 220;
         upgradedResistors++;
       }
