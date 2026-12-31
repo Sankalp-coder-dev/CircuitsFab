@@ -13,7 +13,13 @@
     StressConfig,
     Wire,
   } from "./lib/types.ts";
-  import { GLOSSARY_INFO } from "./lib/glossary.ts";
+  import { CONCEPT_GUIDES, GLOSSARY_INFO } from "./lib/glossary.ts";
+  import {
+    analyzeAndRepairCircuit,
+    explainComponentInCircuit,
+    type RepairAlternative,
+    type RepairReport,
+  } from "./lib/circuitExplainer.ts";
   import {
     CATALOG,
     TRACE_COLORS,
@@ -172,7 +178,8 @@
   let rafId = 0;
 
   let activeCategory: ComponentCategory = "analog";
-  let glossaryFilter: ComponentCategory | "all" = "all";
+  let glossaryFilter: ComponentCategory | "all" | "concepts" = "concepts";
+  let repairReport: RepairReport | null = null;
   let glossarySearch = "";
 
   // Undo / Redo History Stack
@@ -310,6 +317,7 @@
   let hoverInfo: {
     title: string;
     detail: string;
+    subdetail?: string;
     metrics?: string;
     alert?: string;
     x: number;
@@ -322,15 +330,22 @@
     detail: string,
     metrics?: string,
     alert?: string,
+    subdetail?: string,
   ) {
     hoverInfo = {
       title,
       detail,
+      subdetail,
       metrics,
       alert,
       x: e.clientX,
       y: e.clientY,
     };
+  }
+
+  function setCompHover(e: MouseEvent | PointerEvent, comp: CircuitComponent) {
+    const info = explainComponentInCircuit(comp, components, wires, customChips);
+    setHover(e, info.title, info.roleSummary, info.metrics, info.alert, info.broaderRole);
   }
 
   function moveHover(e: MouseEvent | PointerEvent) {
@@ -684,113 +699,56 @@
     showTutorialBar = false;
   }
 
-  function repairComponent(id: string) {
+  function applyRepairResult(report: RepairReport) {
     pushHistory();
-    const target = components.find((c) => c.id === id);
-    const hadOvercurrent = Boolean(
-      target?.failureReason?.includes("OVERCURRENT") ||
-        target?.failureReason?.includes("OVER-POWER"),
-    );
-    if (stressConfig.voltageSurge > 1.05) stressConfig.voltageSurge = 1.0;
-    if (stressConfig.ambientTempC > 40) stressConfig.ambientTempC = 25;
-    if (stressConfig.emiNoiseV > 0) stressConfig.emiNoiseV = 0;
-    if (stressConfig.clockOverdrive > 1.05) stressConfig.clockOverdrive = 1.0;
-    stressConfig.repairGraceUntil = simTime + 0.5;
+    components = report.components;
+    wires = report.wires;
+    stressConfig = { ...report.stressConfig };
+    repairReport = report;
+    showToast(report.headline);
+  }
 
-    let upgraded = 0;
-    components = components.map((c) => {
-      if (c.id === id) {
-        const safeVal = c.type === "R" && c.value < 220 ? 220 : c.value;
-        if (safeVal !== c.value) upgraded++;
-        return {
-          ...c,
-          value: safeVal,
-          blown: false,
-          failureReason: undefined,
-          tempC: 25,
-          stressRatio: 0,
-        };
-      }
-      if (hadOvercurrent && c.type === "R" && c.value < 220) {
-        upgraded++;
-        return { ...c, value: 220, tempC: 25, stressRatio: 0 };
-      }
-      return c;
-    });
-    showToast(
-      upgraded > 0
-        ? `Repaired and raised ${upgraded} resistor(s) to 220Ω to prevent re-blow`
-        : "Component repaired & stress conditions reset",
+  function applyRepairAlternative(alt: RepairAlternative) {
+    if (!alt.canApply || !alt.components || !alt.wires || !alt.stressConfig) return;
+    pushHistory();
+    components = alt.components;
+    wires = alt.wires;
+    stressConfig = { ...alt.stressConfig };
+    if (repairReport) {
+      repairReport = {
+        ...repairReport,
+        headline: `Switched to Alternate Fix: ${alt.title}`,
+        appliedSummary: alt.description,
+        appliedChanges: [alt.title],
+        verification: alt.verification,
+      };
+    }
+    showToast(`Applied alternate fix: ${alt.title}`);
+  }
+
+  function repairComponent(id: string) {
+    const report = analyzeAndRepairCircuit(
+      components,
+      wires,
+      customChips,
+      stressConfig,
+      simTime,
+      compiledArduino,
+      id,
     );
+    applyRepairResult(report);
   }
 
   function repairAllComponents() {
-    pushHistory();
-    stressConfig.voltageSurge = 1.0;
-    stressConfig.ambientTempC = 25;
-    stressConfig.emiNoiseV = 0;
-    stressConfig.clockOverdrive = 1.0;
-    stressConfig.burnoutEnabled =
-      (stressConfig.physicsMode ?? "realistic") === "realistic";
-    stressConfig.repairGraceUntil = simTime + 0.5;
-
-    const hadOvercurrent = components.some(
-      (c) =>
-        c.blown &&
-        (c.failureReason?.includes("OVERCURRENT") ||
-          c.failureReason?.includes("OVER-POWER")),
+    const report = analyzeAndRepairCircuit(
+      components,
+      wires,
+      customChips,
+      stressConfig,
+      simTime,
+      compiledArduino,
     );
-    let upgradedResistors = 0;
-
-    components = components.map((c) => {
-      let nextVal = c.value;
-      if (c.type === "R" && (c.blown || hadOvercurrent) && c.value < 220) {
-        nextVal = 220;
-        upgradedResistors++;
-      }
-      return {
-        ...c,
-        value: nextVal,
-        blown: false,
-        failureReason: undefined,
-        tempC: 25,
-        stressRatio: 0,
-      };
-    });
-
-    // Run a quick physics check: if the circuit is still unfixable (e.g. direct short or LED with no resistor),
-    // automatically restart the active preset so the user isn't stuck in a blowout loop!
-    const testComps = structuredClone(components);
-    const testWires = structuredClone(wires);
-    const checkStress: StressConfig = {
-      ...stressConfig,
-      repairGraceUntil: undefined,
-    };
-    for (let i = 0; i < 10; i++) {
-      stepCircuitPhysics(
-        testComps,
-        testWires,
-        customChips,
-        simTime + i * 0.002,
-        0.002,
-        checkStress,
-        compiledArduino,
-      );
-    }
-    const stillUnfixable = testComps.some(
-      (c) => c.blown || (c.stressRatio ?? 0) > 1.15,
-    );
-    if (stillUnfixable) {
-      loadPresetById(activePresetId);
-      showToast("Unfixable short/overload — restarted circuit");
-      return;
-    }
-
-    showToast(
-      upgradedResistors > 0
-        ? `Repaired all parts & upgraded ${upgradedResistors} overloaded resistor(s) to safe 220Ω`
-        : "Repaired all blown components & reset stress chamber",
-    );
+    applyRepairResult(report);
   }
 
   function cleanUnconnectedParts() {
@@ -3185,18 +3143,7 @@ endmodule`;
             class:blown-card={comp.blown}
             role="presentation"
             on:click={() => (selectedCompId = comp.id)}
-            on:mouseenter={(e) =>
-              setHover(
-                e,
-                `${comp.label} · ${cat.tooltipTitle}`,
-                cat.tooltipPhysics,
-                `${formatElec(vPrimary, "V")}  ·  ${formatElec(comp.branchCurrent, "A")}  ·  ${formatElec(comp.power, "W")}  ·  ${(comp.tempC ?? 25).toFixed(0)}°C`,
-                comp.blown
-                  ? `Burned out: ${comp.failureReason}. Click Fix or raise resistance.`
-                  : comp.failureReason
-                    ? `Warning: ${comp.failureReason}`
-                    : undefined,
-              )}
+            on:mouseenter={(e) => setCompHover(e, comp)}
             on:mousemove={moveHover}
             on:mouseleave={clearHover}
           >
@@ -3769,18 +3716,7 @@ endmodule`;
                   transform={`translate(${cx}, ${cy})`}
                   class="comp-group"
                   on:pointerdown={(e) => onComponentPointerDown(e, comp)}
-                  on:mouseenter={(e) =>
-                    setHover(
-                      e,
-                      `${comp.label} · ${cat.tooltipTitle}`,
-                      cat.tooltipPhysics,
-                      `${formatElec(getCompPrimaryVoltage(comp), "V")}  ·  ${formatElec(comp.branchCurrent, "A")}  ·  ${formatElec(comp.power, "W")}  ·  ${(comp.tempC ?? 25).toFixed(0)}°C`,
-                      comp.blown
-                        ? `Burned out: ${comp.failureReason}. Click Fix or raise resistance.`
-                        : comp.failureReason
-                          ? `Warning: ${comp.failureReason}`
-                          : undefined,
-                    )}
+                  on:mouseenter={(e) => setCompHover(e, comp)}
                   on:mousemove={moveHover}
                   on:mouseleave={clearHover}
                 >
@@ -6710,79 +6646,113 @@ endmodule`;
       <div class="ide-tabs">
         <button
           class="prof-btn"
+          class:active={glossaryFilter === "concepts"}
+          on:click={() => (glossaryFilter = "concepts")}
+        >
+          How Things Work
+        </button>
+        <button
+          class="prof-btn"
           class:active={glossaryFilter === "all"}
           on:click={() => (glossaryFilter = "all")}
         >
-          ALL
+          All Parts
         </button>
         <button
           class="prof-btn"
           class:active={glossaryFilter === "analog"}
           on:click={() => (glossaryFilter = "analog")}
         >
-          ANALOG
+          Analog
         </button>
         <button
           class="prof-btn"
           class:active={glossaryFilter === "digital"}
           on:click={() => (glossaryFilter = "digital")}
         >
-          DIGITAL
+          Digital
         </button>
         <button
           class="prof-btn"
           class:active={glossaryFilter === "chips"}
           on:click={() => (glossaryFilter = "chips")}
         >
-          CHIPS
+          Chips
         </button>
       </div>
       <input
         class="glossary-search"
         type="text"
-        placeholder="Search components (e.g. resistor, transistor, fpga)..."
+        placeholder="Search topics or parts (e.g. 0.7V, diode, LED, transistor, FPGA)..."
         bind:value={glossarySearch}
       />
     </section>
 
-    <section class="glossary-grid">
-      {#each CATALOG.filter((item) => (glossaryFilter === "all" || item.category === glossaryFilter) && (glossarySearch.trim() === "" || item.label
+    {#if glossaryFilter === "concepts"}
+      <section class="concepts-list">
+        {#each CONCEPT_GUIDES.filter((g) => glossarySearch.trim() === "" || g.question
               .toLowerCase()
-              .includes(glossarySearch.toLowerCase()) || item.tooltipTitle
+              .includes(glossarySearch.toLowerCase()) || g.shortAnswer
               .toLowerCase()
-              .includes(glossarySearch.toLowerCase()) || item.tooltipPhysics
+              .includes(glossarySearch.toLowerCase()) || g.explanation
               .toLowerCase()
-              .includes(glossarySearch.toLowerCase()))) as item}
-        {@const gInfo = GLOSSARY_INFO[item.type]}
-        <div class="glossary-card">
-          <div class="glossary-card-top">
-            <span class="glossary-badge">{item.label}</span>
-            <strong>{item.tooltipTitle}</strong>
-            <button
-              class="mini-pill"
-              on:click={() => {
-                addComponent(item.type);
-                activeSubpage = "circuit";
-              }}
-            >
-              + ADD
-            </button>
+              .includes(glossarySearch.toLowerCase()) || g.example
+              .toLowerCase()
+              .includes(glossarySearch.toLowerCase())) as guide}
+          <article class="concept-card">
+            <h2>{guide.question}</h2>
+            <p class="concept-tldr">{guide.shortAnswer}</p>
+            <p class="concept-body">{guide.explanation}</p>
+            <div class="concept-example">
+              <strong>Example:</strong> {guide.example}
+            </div>
+          </article>
+        {/each}
+      </section>
+    {:else}
+      <section class="glossary-grid">
+        {#each CATALOG.filter((item) => (glossaryFilter === "all" || item.category === glossaryFilter) && (glossarySearch.trim() === "" || item.label
+                .toLowerCase()
+                .includes(glossarySearch.toLowerCase()) || item.tooltipTitle
+                .toLowerCase()
+                .includes(glossarySearch.toLowerCase()) || item.tooltipPhysics
+                .toLowerCase()
+                .includes(glossarySearch.toLowerCase()) || (GLOSSARY_INFO[item.type]?.plain ?? "")
+                .toLowerCase()
+                .includes(glossarySearch.toLowerCase()))) as item}
+          {@const gInfo = GLOSSARY_INFO[item.type]}
+          <div class="glossary-card">
+            <div class="glossary-card-top">
+              <span class="glossary-badge">{item.label}</span>
+              <strong>{item.tooltipTitle}</strong>
+              <button
+                class="mini-pill"
+                on:click={() => {
+                  addComponent(item.type);
+                  activeSubpage = "circuit";
+                }}
+              >
+                + Add
+              </button>
+            </div>
+            <p class="glossary-desc">{gInfo?.plain ?? item.tooltipPhysics}</p>
+            {#if gInfo?.broaderRole}
+              <p class="glossary-role">{gInfo.broaderRole}</p>
+            {/if}
+            {#if gInfo?.tip}
+              <div class="glossary-tip">{gInfo.tip}</div>
+            {/if}
+            <div class="glossary-pins">
+              {#each item.pins as pin}
+                <span class="pin-chip">
+                  <strong>{pin.label}</strong>: {pin.description}
+                </span>
+              {/each}
+            </div>
           </div>
-          <p class="glossary-desc">{item.tooltipPhysics}</p>
-          <p class="glossary-desc">{gInfo?.plain ?? item.tooltipPhysics}</p>
-          {#if gInfo?.formulaHtml}
-            <div class="math-pill">{@html gInfo.formulaHtml}</div>
-          {/if}
-          <div class="glossary-pins">
-            {#each item.pins as pin}
-              <span class="pin-chip">
-                <strong>{pin.label}</strong>: {pin.description}
-              </span>
-            {/each}
-          </div>
-        </div>
-      {/each}
-    </section>
+        {/each}
+      </section>
+    {/if}
   </main>
 {/if}
 
@@ -6886,17 +6856,90 @@ endmodule`;
   <div class="status-toast">{statusToast}</div>
 {/if}
 
+<!-- VERIFIED REPAIR REPORT CARD -->
+{#if repairReport && activeSubpage === "circuit"}
+  <div class="repair-report-card" role="region" aria-label="Verified Repair Report">
+    <div class="repair-report-top">
+      <strong class:ok-head={repairReport.ok}>{repairReport.headline}</strong>
+      <button
+        class="icon-action"
+        aria-label="Close repair report"
+        on:click={() => (repairReport = null)}
+      >
+        ✕
+      </button>
+    </div>
+    <p class="repair-why">{repairReport.whyFailed}</p>
+    <p class="repair-summary">{repairReport.appliedSummary}</p>
+    {#if repairReport.appliedChanges.length > 0}
+      <div class="repair-changes">
+        {#each repairReport.appliedChanges as ch}
+          <span class="repair-chip">{ch}</span>
+        {/each}
+      </div>
+    {/if}
+    <div class="repair-verify">{repairReport.verification}</div>
+
+    {#if repairReport.alternatives.length > 0}
+      <div class="repair-alts">
+        <div class="repair-alts-title">Other ways you could fix this:</div>
+        {#each repairReport.alternatives as alt}
+          <div class="repair-alt-row">
+            <div class="repair-alt-info">
+              <strong>{alt.title}</strong>
+              <span>{alt.description}</span>
+              <span class="repair-alt-ver">{alt.verification}</span>
+            </div>
+            {#if alt.canApply}
+              <button
+                class="mini-pill"
+                on:click={() => applyRepairAlternative(alt)}
+              >
+                Try instead
+              </button>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    {/if}
+
+    <div class="repair-footer">
+      <button
+        class="mini-pill"
+        on:click={() => {
+          undo();
+          repairReport = null;
+        }}
+      >
+        Undo Fix
+      </button>
+      <button
+        class="mini-pill"
+        on:click={() => {
+          activeSubpage = "glossary";
+          glossaryFilter = "concepts";
+        }}
+      >
+        Why parts blow →
+      </button>
+    </div>
+  </div>
+{/if}
+
 <!-- FLOATING VISUAL INSPECTOR TOOLTIP -->
 {#if hoverInfo}
   <div
     class="hover-hud"
     style="left: {Math.min(
-      window.innerWidth - 300,
+      window.innerWidth - 320,
       hoverInfo.x + 16,
-    )}px; top: {Math.min(window.innerHeight - 160, hoverInfo.y + 16)}px"
+    )}px; top: {Math.min(window.innerHeight - 210, hoverInfo.y + 16)}px"
   >
     <div class="hud-title">{hoverInfo.title}</div>
     <div class="hud-detail">{hoverInfo.detail}</div>
+    {#if hoverInfo.subdetail}
+      <div class="hud-subdetail">{hoverInfo.subdetail}</div>
+    {/if}
     {#if hoverInfo.alert}
       <div class="hud-alert">{hoverInfo.alert}</div>
     {/if}
@@ -8845,13 +8888,13 @@ endmodule`;
   .hover-hud {
     position: fixed;
     z-index: 100;
-    max-width: 280px;
+    max-width: 310px;
     background-color: #ffffff;
     color: var(--ink);
     border: 1px solid var(--border);
     border-radius: 10px;
     box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
-    padding: 11px 13px;
+    padding: 12px 14px;
     pointer-events: none;
   }
 
@@ -8865,7 +8908,211 @@ endmodule`;
   .hud-detail {
     font-size: 12.5px;
     line-height: 1.45;
+    color: var(--ink);
+  }
+
+  .hud-subdetail {
+    margin-top: 5px;
+    font-size: 12px;
+    line-height: 1.45;
     color: var(--ink-muted);
+  }
+
+  /* VERIFIED REPAIR REPORT CARD */
+  .repair-report-card {
+    position: fixed;
+    top: 62px;
+    right: 16px;
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--green);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 90;
+  }
+
+  .repair-report-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13.5px;
+  }
+
+  .repair-report-top strong.ok-head {
+    color: var(--green);
+  }
+
+  .repair-why {
+    margin: 0;
+    font-size: 12px;
+    color: #b91c1c;
+    background: #fef2f2;
+    border-radius: 6px;
+    padding: 6px 8px;
+    line-height: 1.4;
+  }
+
+  .repair-summary {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--ink);
+    line-height: 1.45;
+  }
+
+  .repair-changes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .repair-chip {
+    font-size: 11.5px;
+    font-weight: 700;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 3px 8px;
+    color: var(--ink);
+  }
+
+  .repair-verify {
+    font-size: 12px;
+    font-weight: 600;
+    color: #166534;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 6px;
+    padding: 6px 8px;
+    line-height: 1.4;
+  }
+
+  .repair-alts {
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .repair-alts-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .repair-alt-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 8px;
+    background: var(--bg-canvas);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+  }
+
+  .repair-alt-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--ink-muted);
+    line-height: 1.35;
+  }
+
+  .repair-alt-info strong {
+    color: var(--ink);
+    font-size: 12.5px;
+  }
+
+  .repair-alt-ver {
+    font-size: 11px;
+    color: var(--blue);
+  }
+
+  .repair-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 4px;
+  }
+
+  /* GLOSSARY HOW THINGS WORK CONCEPTS */
+  .concepts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 860px;
+  }
+
+  .concept-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .concept-card h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .concept-tldr {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--blue);
+    line-height: 1.45;
+  }
+
+  .concept-body {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--ink);
+    line-height: 1.6;
+  }
+
+  .concept-example {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    background: var(--bg-canvas);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 12px;
+    line-height: 1.5;
+  }
+
+  .glossary-role {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-muted);
+    line-height: 1.45;
+  }
+
+  .glossary-tip {
+    font-size: 12px;
+    color: var(--ink);
+    background: var(--bg-canvas);
+    border-left: 3px solid var(--blue);
+    padding: 6px 10px;
+    border-radius: 4px;
+    line-height: 1.4;
   }
 
   .hud-alert {

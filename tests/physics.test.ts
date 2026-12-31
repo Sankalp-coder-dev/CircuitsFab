@@ -293,3 +293,50 @@ test('Thermal derating: high ambient temperature (130C) increases resistor stres
   const hotStress = hot.comps.find((c) => c.id === 'R1')!.stressRatio ?? 0;
   assert.ok(hotStress > coolStress, `Expected 130C stress (${hotStress}) > 25C stress (${coolStress})`);
 });
+
+test('Verified Auto-Repair: fixes 5V -> 25Ω -> LED, double-checks survival, and offers verified alternate route', async () => {
+  const { analyzeAndRepairCircuit, explainComponentInCircuit } = await import('../src/lib/circuitExplainer.ts');
+  const comps: CircuitComponent[] = [
+    { id: 'V1', type: 'VDC', label: 'V1', x: 0, y: 0, rotation: 0, value: 5, color: '#2D70B3', pinVoltages: {}, branchCurrent: 0, power: 0 },
+    { id: 'R1', type: 'R', label: 'R1', x: 4, y: 0, rotation: 0, value: 25, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
+    { id: 'D1', type: 'LED', label: 'LED1', x: 8, y: 0, rotation: 0, value: 1.8, color: '#C74440', pinVoltages: {}, branchCurrent: 0, power: 0 },
+    { id: 'G1', type: 'GND', label: 'GND', x: 8, y: 4, rotation: 0, value: 0, color: '#388C46', pinVoltages: {}, branchCurrent: 0, power: 0 },
+  ];
+  const wires: Wire[] = [
+    { id: 'w1', fromCompId: 'V1', fromPinId: 'POS', toCompId: 'R1', toPinId: 'A', voltage: 0, current: 0 },
+    { id: 'w2', fromCompId: 'R1', fromPinId: 'B', toCompId: 'D1', toPinId: 'A', voltage: 0, current: 0 },
+    { id: 'w3', fromCompId: 'D1', fromPinId: 'K', toCompId: 'G1', toPinId: 'GND', voltage: 0, current: 0 },
+    { id: 'w4', fromCompId: 'V1', fromPinId: 'NEG', toCompId: 'G1', toPinId: 'GND', voltage: 0, current: 0 },
+  ];
+
+  // Blow the LED first
+  runSteps(comps, wires, makeStress('realistic'), 10);
+  assert.equal(comps.find((c) => c.id === 'D1')!.blown, true, 'LED1 should blow at 25Ω');
+
+  const report = analyzeAndRepairCircuit(comps, wires, INITIAL_CUSTOM_CHIPS, makeStress('realistic'), 0.1, null, 'D1');
+  assert.equal(report.ok, true, 'Repair should succeed and verify');
+  assert.equal(report.components.length, comps.length, 'Should preserve original component count');
+  assert.equal(report.wires.length, wires.length, 'Should preserve original wiring');
+  assert.ok(report.appliedChanges.length > 0, 'Should explain exact applied changes');
+
+  // Re-simulate the repaired circuit for 20 steps with NO grace period to double-check it does not re-blow
+  const repairedComps = JSON.parse(JSON.stringify(report.components));
+  const repairedWires = JSON.parse(JSON.stringify(report.wires));
+  runSteps(repairedComps, repairedWires, { ...report.stressConfig, repairGraceUntil: undefined }, 20);
+  assert.equal(repairedComps.some((c: CircuitComponent) => c.blown), false, 'Repaired circuit must not re-blow');
+  const ledAfter = repairedComps.find((c: CircuitComponent) => c.id === 'D1')!;
+  assert.ok(ledAfter.branchCurrent > 0.005, `Repaired LED1 should still glow safely, got ${ledAfter.branchCurrent}`);
+
+  // Verify clickable alternate route (e.g. lowering V1 instead)
+  const clickableAlt = report.alternatives.find((a) => a.canApply && a.components && a.wires && a.stressConfig);
+  assert.ok(clickableAlt, 'Should provide at least one verified clickable alternate route');
+  const altComps = JSON.parse(JSON.stringify(clickableAlt!.components));
+  const altWires = JSON.parse(JSON.stringify(clickableAlt!.wires));
+  runSteps(altComps, altWires, { ...clickableAlt!.stressConfig!, repairGraceUntil: undefined }, 20);
+  assert.equal(altComps.some((c: CircuitComponent) => c.blown), false, 'Alternate route must also survive Realistic mode');
+
+  // Verify topology-aware live explanation identifies R1 as LED1's current limiter
+  const r1Info = explainComponentInCircuit(repairedComps.find((c: CircuitComponent) => c.id === 'R1')!, repairedComps, repairedWires, INITIAL_CUSTOM_CHIPS);
+  assert.ok(r1Info.title.includes('LED Current Limiter'), `Expected LED Current Limiter role, got: ${r1Info.title}`);
+  assert.ok(r1Info.roleSummary.includes('LED1'), `Expected roleSummary to reference LED1, got: ${r1Info.roleSummary}`);
+});
