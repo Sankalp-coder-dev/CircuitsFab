@@ -83,10 +83,9 @@
     [1, 0, 0, 0, 1, 1, 1], // F
   ];
 
-  let activeSubpage: AppSubpage = "circuit";
+  let activeSubpage: AppSubpage = "home";
   let hasSavedDesign = false;
   let showViewMenu = false;
-  let showFirstVisitHint = true;
   let brandClickCount = 0;
   let showLabsMenu = false;
 
@@ -5546,19 +5545,6 @@ endmodule`;
               {/if}
             </div>
           </div>
-
-          {#if showFirstVisitHint && !selectedComp && !showTutorialBar}
-            <div class="first-hint-pill">
-              <span>Click any part to tune it, drag between pins to wire, or open <strong>3D Board</strong>.</span>
-              <button
-                class="hint-close"
-                aria-label="Dismiss hint"
-                on:click={() => (showFirstVisitHint = false)}
-              >
-                ✕
-              </button>
-            </div>
-          {/if}
         </div>
       {/if}
 
