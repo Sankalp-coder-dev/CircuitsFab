@@ -83,8 +83,10 @@
     [1, 0, 0, 0, 1, 1, 1], // F
   ];
 
-  let activeSubpage: AppSubpage = "home";
+  let activeSubpage: AppSubpage = "circuit";
   let hasSavedDesign = false;
+  let showViewMenu = false;
+  let showFirstVisitHint = true;
   let brandClickCount = 0;
   let showLabsMenu = false;
 
@@ -1734,7 +1736,7 @@ endmodule`;
         customChips = fromStorage.customChips;
       hasSavedDesign = true;
     } else {
-      loadPreset(PRESETS[0]);
+      loadPresetById("led-basic");
     }
 
     const tick = () => {
@@ -1907,24 +1909,6 @@ endmodule`;
   {#if activeSubpage !== "home"}
     <div class="banner-right">
       <select
-        class="preset-select mode-select"
-        value={stressConfig.physicsMode ?? "realistic"}
-        on:change={(e) => setPhysicsMode(e.currentTarget.value as PhysicsMode)}
-        on:mouseenter={(e) =>
-          setHover(
-            e,
-            "Simulation Mode",
-            "Realistic: parts can burn out if overloaded. Limited: shows warnings without breaking parts. Sandbox: ideal parts that never break.",
-          )}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        <option value="realistic">Realistic</option>
-        <option value="limited">Limited</option>
-        <option value="sandbox">Sandbox</option>
-      </select>
-
-      <select
         class="preset-select"
         value={activePresetId}
         on:change={(e) => {
@@ -1940,7 +1924,7 @@ endmodule`;
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
       >
-        <option value="" disabled>Presets…</option>
+        <option value="" disabled>Examples…</option>
         {#each PRESETS as preset}
           <option value={preset.id}>{preset.label}</option>
         {/each}
@@ -1965,28 +1949,19 @@ endmodule`;
 
       <button
         class="ctrl-btn"
-        aria-label="Undo"
-        disabled={undoStack.length === 0}
-        on:click={undo}
+        aria-label={running ? "Pause simulation" : "Run simulation"}
+        class:active={running}
+        on:click={() => (running = !running)}
         on:mouseenter={(e) =>
-          setHover(e, "Undo", "Undo the last change (Ctrl/Cmd+Z).")}
+          setHover(
+            e,
+            running ? "Pause" : "Run",
+            "Pause or resume the live circuit simulation (Space).",
+          )}
         on:mousemove={moveHover}
         on:mouseleave={clearHover}
       >
-        ↶
-      </button>
-
-      <button
-        class="ctrl-btn"
-        aria-label="Redo"
-        disabled={redoStack.length === 0}
-        on:click={redo}
-        on:mouseenter={(e) =>
-          setHover(e, "Redo", "Redo the last change (Ctrl/Cmd+Shift+Z).")}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        ↷
+        {running ? "❚❚" : "▶"}
       </button>
 
       <button
@@ -2003,20 +1978,55 @@ endmodule`;
       <div class="export-wrap">
         <button
           class="ctrl-btn"
+          aria-label="More options"
           on:click={() => (showExportMenu = !showExportMenu)}
           on:mouseenter={(e) =>
             setHover(
               e,
-              "Export",
-              "Save your circuit as JSON, 3D STL, image, or code.",
+              "More",
+              "Simulation mode, Undo/Redo, Export, Import, and Clear.",
             )}
           on:mousemove={moveHover}
           on:mouseleave={clearHover}
         >
-          Export
+          ⋯
         </button>
         {#if showExportMenu}
           <div class="export-menu">
+            <div class="menu-section-label">Simulation Mode</div>
+            <div class="menu-mode-row">
+              {#each ["realistic", "limited", "sandbox"] as m}
+                <button
+                  class:active={(stressConfig.physicsMode ?? "realistic") === m}
+                  on:click={() => {
+                    setPhysicsMode(m as PhysicsMode);
+                    showExportMenu = false;
+                  }}
+                >
+                  {m[0].toUpperCase() + m.slice(1)}
+                </button>
+              {/each}
+            </div>
+            <div class="menu-divider"></div>
+            <button
+              disabled={undoStack.length === 0}
+              on:click={() => {
+                undo();
+                showExportMenu = false;
+              }}
+            >
+              Undo (Ctrl+Z)
+            </button>
+            <button
+              disabled={redoStack.length === 0}
+              on:click={() => {
+                redo();
+                showExportMenu = false;
+              }}
+            >
+              Redo (Ctrl+Shift+Z)
+            </button>
+            <div class="menu-divider"></div>
             <button
               on:click={() => {
                 downloadTextFile(
@@ -2027,7 +2037,7 @@ endmodule`;
                 showToast("Saved circuit.circuitfab.json");
               }}
             >
-              SAVE FILE (.json)
+              Save File (.json)
             </button>
             <button
               on:click={() => {
@@ -2035,7 +2045,7 @@ endmodule`;
                 showExportMenu = false;
               }}
             >
-              IMPORT FILE (.json)
+              Import (.json / .stl)
             </button>
             <button
               on:click={() => {
@@ -2047,7 +2057,7 @@ endmodule`;
                 showToast("Exported 3D PCB (.stl)");
               }}
             >
-              3D MODEL (.stl)
+              3D Model (.stl)
             </button>
             <button
               on:click={() => {
@@ -2068,7 +2078,7 @@ endmodule`;
                 showToast("Exported Arduino .ino");
               }}
             >
-              ARDUINO (.ino)
+              Arduino (.ino)
             </button>
             <button
               on:click={() => {
@@ -2077,7 +2087,7 @@ endmodule`;
                 showToast("Exported Verilog .v");
               }}
             >
-              VERILOG (.v)
+              Verilog (.v)
             </button>
             <button
               on:click={() => {
@@ -2086,7 +2096,7 @@ endmodule`;
                 showToast("Exported SVG");
               }}
             >
-              SCHEMATIC (.svg)
+              Schematic (.svg)
             </button>
             <button
               on:click={() => {
@@ -2095,7 +2105,17 @@ endmodule`;
                 showToast("Exported PNG");
               }}
             >
-              IMAGE (.png)
+              Image (.png)
+            </button>
+            <div class="menu-divider"></div>
+            <button
+              class="menu-danger"
+              on:click={() => {
+                clearBoard();
+                showExportMenu = false;
+              }}
+            >
+              Clear Board
             </button>
           </div>
         {/if}
@@ -2107,35 +2127,6 @@ endmodule`;
         style="display:none"
         on:change={handleImportFile}
       />
-
-      <button
-        class="ctrl-btn"
-        aria-label={running ? "Pause simulation" : "Run simulation"}
-        class:active={running}
-        on:click={() => (running = !running)}
-        on:mouseenter={(e) =>
-          setHover(
-            e,
-            running ? "Pause" : "Run",
-            "Pause or resume the live circuit simulation (Space).",
-          )}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        {running ? "❚❚" : "▶"}
-      </button>
-
-      <button
-        class="ctrl-btn danger"
-        aria-label="Clear board"
-        on:click={clearBoard}
-        on:mouseenter={(e) =>
-          setHover(e, "Clear Board", "Remove all parts and wires from the board.")}
-        on:mousemove={moveHover}
-        on:mouseleave={clearHover}
-      >
-        ✕
-      </button>
     </div>
   {:else}
     <div class="banner-right">
@@ -3495,7 +3486,7 @@ endmodule`;
             </div>
           {/if}
 
-          <!-- Clean Floating Top Canvas Toolbar -->
+          <!-- Minimal 2-Corner Floating Canvas Toolbar -->
           <div class="canvas-top-bar" class:shifted-down={showTutorialBar}>
             <div class="canvas-top-pills">
               <div class="seg-group" role="group" aria-label="View style">
@@ -3531,59 +3522,6 @@ endmodule`;
                 >
                   {chipXray ? "X-Ray: On" : "X-Ray: Off"}
                 </button>
-              {/if}
-              <button
-                class="mini-pill"
-                class:active={showScope}
-                on:click={() => (showScope = !showScope)}
-              >
-                Scope
-              </button>
-              <button
-                class="mini-pill"
-                class:active={showBomDrawer}
-                on:click={() => (showBomDrawer = !showBomDrawer)}
-              >
-                Parts List
-              </button>
-              <button
-                class="mini-pill"
-                on:click={() => {
-                  if (components.length === 0) return;
-                  pushHistory();
-                  const cols = Math.max(
-                    3,
-                    Math.ceil(Math.sqrt(components.length)),
-                  );
-                  components = components.map((c, idx) => ({
-                    ...c,
-                    x: 6 + (idx % cols) * 6,
-                    y: 6 + Math.floor(idx / cols) * 5,
-                  }));
-                  showToast(`Tidied ${components.length} components`);
-                }}
-              >
-                Tidy
-              </button>
-              <button
-                class="mini-pill"
-                class:active={showElectrons}
-                on:click={() => (showElectrons = !showElectrons)}
-              >
-                Flow
-              </button>
-              {#if showElectrons}
-                <label class="speed-slider-pill" title="Current flow speed">
-                  <span>{simSpeed.toFixed(1)}x</span>
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="1.5"
-                    step="0.5"
-                    bind:value={simSpeed}
-                    aria-label="Current flow speed"
-                  />
-                </label>
               {/if}
             </div>
 
@@ -5508,23 +5446,119 @@ endmodule`;
             </g>
           </svg>
 
-          <!-- Bottom-Left 2D Zoom Controls -->
-          <div class="zoom-controls">
-            <button on:click={() => (zoom = Math.min(2.2, zoom * 1.15))}>
-              +
-            </button>
-            <button
-              on:click={() => {
-                zoom = 0.96;
-                pan = { x: 40, y: 20 };
-              }}
-            >
-              {Math.round(zoom * 100)}%
-            </button>
-            <button on:click={() => (zoom = Math.max(0.45, zoom * 0.85))}>
-              −
-            </button>
+          <!-- Bottom-Left Zoom + View Popover -->
+          <div class="bottom-left-dock">
+            <div class="zoom-controls">
+              <button on:click={() => (zoom = Math.min(2.2, zoom * 1.15))}>
+                +
+              </button>
+              <button
+                on:click={() => {
+                  zoom = 0.96;
+                  pan = { x: 40, y: 20 };
+                }}
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button on:click={() => (zoom = Math.max(0.45, zoom * 0.85))}>
+                −
+              </button>
+            </div>
+
+            <div class="view-menu-wrap">
+              <button
+                class="view-menu-btn"
+                class:active={showViewMenu}
+                on:click={() => (showViewMenu = !showViewMenu)}
+              >
+                View
+              </button>
+              {#if showViewMenu}
+                <div class="view-popover">
+                  <button
+                    class="view-pop-row"
+                    class:on={showScope}
+                    on:click={() => (showScope = !showScope)}
+                  >
+                    <span>Scope</span>
+                    <span>{showScope ? "On" : "Off"}</span>
+                  </button>
+                  <button
+                    class="view-pop-row"
+                    class:on={showBomDrawer}
+                    on:click={() => (showBomDrawer = !showBomDrawer)}
+                  >
+                    <span>Parts List</span>
+                    <span>{showBomDrawer ? "On" : "Off"}</span>
+                  </button>
+                  <button
+                    class="view-pop-row"
+                    class:on={showElectrons}
+                    on:click={() => (showElectrons = !showElectrons)}
+                  >
+                    <span>Current Flow</span>
+                    <span>{showElectrons ? "On" : "Off"}</span>
+                  </button>
+                  {#if showElectrons}
+                    <label class="view-speed-row">
+                      <span>Speed {simSpeed.toFixed(1)}x</span>
+                      <input
+                        type="range"
+                        min="0.5"
+                        max="1.5"
+                        step="0.5"
+                        bind:value={simSpeed}
+                        aria-label="Current flow speed"
+                      />
+                    </label>
+                  {/if}
+                  <div class="menu-divider"></div>
+                  <button
+                    class="view-pop-row"
+                    on:click={() => {
+                      if (components.length === 0) return;
+                      pushHistory();
+                      const cols = Math.max(
+                        3,
+                        Math.ceil(Math.sqrt(components.length)),
+                      );
+                      components = components.map((c, idx) => ({
+                        ...c,
+                        x: 6 + (idx % cols) * 6,
+                        y: 6 + Math.floor(idx / cols) * 5,
+                      }));
+                      showViewMenu = false;
+                      showToast(`Tidied ${components.length} components`);
+                    }}
+                  >
+                    <span>Tidy Layout</span>
+                  </button>
+                  <button
+                    class="view-pop-row"
+                    on:click={() => {
+                      cleanUnconnectedParts();
+                      showViewMenu = false;
+                    }}
+                  >
+                    <span>Clean Unwired</span>
+                  </button>
+                </div>
+              {/if}
+            </div>
           </div>
+
+          {#if showFirstVisitHint && !selectedComp && !showTutorialBar}
+            <div class="first-hint-pill">
+              <span>Click any part to tune it, drag between pins to wire, or open <strong>3D Board</strong>.</span>
+              <button
+                class="hint-close"
+                aria-label="Dismiss hint"
+                on:click={() => (showFirstVisitHint = false)}
+              >
+                ✕
+              </button>
+            </div>
+          {/if}
         </div>
       {/if}
 
@@ -7859,23 +7893,195 @@ endmodule`;
     cursor: pointer;
   }
 
-  .zoom-controls {
+  .bottom-left-dock {
     position: absolute;
     bottom: 16px;
     left: 16px;
+    z-index: 22;
     display: flex;
-    gap: 4px;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .zoom-controls {
+    display: flex;
+    gap: 2px;
     background-color: var(--bg-panel);
-    padding: 4px;
+    padding: 3px;
     border: 1px solid var(--border);
     border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
   }
 
   .zoom-controls button {
     border: none;
-    padding: 5px 11px;
-    font-size: 15px;
+    background: transparent;
+    padding: 4px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .zoom-controls button:hover {
+    background: var(--bg-card);
+  }
+
+  .view-menu-wrap {
+    position: relative;
+  }
+
+  .view-menu-btn {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    cursor: pointer;
+  }
+
+  .view-menu-btn.active,
+  .view-menu-btn:hover {
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+
+  .view-popover {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: 200px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 40;
+  }
+
+  .view-pop-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 7px 9px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .view-pop-row:hover {
+    background: var(--bg-card);
+  }
+
+  .view-pop-row.on span:last-child {
+    color: var(--blue);
+  }
+
+  .view-speed-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  .view-speed-row input[type="range"] {
+    width: 76px;
+    accent-color: var(--blue);
+    cursor: pointer;
+  }
+
+  .menu-section-label {
+    padding: 6px 10px 4px;
+    font-size: 11px;
     font-weight: 700;
+    color: var(--ink-subtle);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .menu-mode-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 2px 8px 6px;
+  }
+
+  .menu-mode-row button {
+    padding: 4px 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg-card);
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+
+  .menu-mode-row button.active {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #ffffff;
+  }
+
+  .menu-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+
+  .menu-danger {
+    color: var(--red) !important;
+  }
+
+  .first-hint-pill {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    padding: 6px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+
+  .first-hint-pill strong {
+    color: var(--ink);
+  }
+
+  .hint-close {
+    border: none;
+    background: transparent;
+    color: var(--ink-subtle);
+    font-size: 12px;
+    cursor: pointer;
+    padding: 0 2px;
+  }
+
+  .hint-close:hover {
+    color: var(--ink);
   }
 
   .scope-card {
