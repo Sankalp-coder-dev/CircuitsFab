@@ -43,7 +43,7 @@
   import { routeAll, pathD, standsUp, type Path } from "./lib/route.ts";
   import { diagnose, type Finding } from "./lib/doctor.ts";
   import { boundsOf } from "./lib/thumb.ts";
-  import { loadProgress, loadProjects, newId, saveProgress, startSaving, saveProjects, type Project } from "./lib/projects.ts";
+  import { EXAMPLES, loadProgress, loadProjects, newId, saveProgress, startSaving, saveProjects, type Project } from "./lib/projects.ts";
   import Projects from "./pages/Projects.svelte";
   import Accuracy from "./pages/Accuracy.svelte";
   import LessonPanel from "./pages/LessonPanel.svelte";
@@ -283,13 +283,17 @@
   }
   const snapshot = () => JSON.stringify([components.map((c) => [c.id, c.type, c.x, c.y, c.rotation, c.value, c.param2, c.switchClosed, c.label, c.blown]), wires.map((w) => [w.fromCompId, w.fromPinId, w.toCompId, w.toPinId]), current?.name]);
   function storeCurrent() {
-    if (!current) return;
+    if (!current) {
+      if (lesson || components.length === 0) return;
+      current = { id: newId(), name: "Untitled board", components: structuredClone(components), wires: structuredClone(wires), customChips: structuredClone(customChips), updated: Date.now() };
+    }
     const snap = snapshot();
     if (snap === lastSaved) return;
     lastSaved = snap;
     current = { ...current, components: structuredClone(components), wires: structuredClone(wires), customChips: structuredClone(customChips), updated: Date.now() };
     projects = [...projects.filter((p) => p.id !== current!.id), current];
     saveProjects(projects);
+    hasSavedDesign = true;
   }
   function openProject(p: Project) {
     storeCurrent();
@@ -300,11 +304,65 @@
       projects = [...projects, p];
       saveProjects(projects);
     }
+    hasSavedDesign = true;
     lastSaved = snapshot();
     sidebarTab = "parts";
     sidebarCollapsed = window.innerWidth < 700;
     activeSubpage = "circuit";
     fitView();
+  }
+  function openPresetAsProject(id: string) {
+    const pr = PRESETS.find((p) => p.id === id);
+    if (!pr) {
+      loadPresetById(id);
+      activeSubpage = "circuit";
+      return;
+    }
+    openProject({
+      id: newId(),
+      name: pr.label,
+      components: pr.components.map((c) => ({ ...c })),
+      wires: pr.wires.map((w) => ({ ...w })),
+      customChips: [],
+      updated: Date.now(),
+    });
+    activePresetId = pr.id;
+  }
+  function openExampleByName(name: string) {
+    const ex = EXAMPLES.find((e) => e.name === name);
+    if (!ex) return;
+    const built = act({ components: [], wires: [] }, ex.do);
+    openProject({
+      id: newId(),
+      name: ex.name,
+      components: built.components,
+      wires: built.wires,
+      customChips: [],
+      updated: Date.now(),
+    });
+  }
+  function createNewBoard() {
+    openProject({
+      id: newId(),
+      name: "Untitled board",
+      components: [],
+      wires: [],
+      customChips: [],
+      updated: Date.now(),
+    });
+    showToast("Created new board");
+  }
+  function duplicateCurrentBoard() {
+    const baseName = (current?.name || "Board").replace(/\s*\(Copy\)$/i, "");
+    openProject({
+      id: newId(),
+      name: `${baseName} (Copy)`,
+      components: structuredClone(components),
+      wires: structuredClone(wires),
+      customChips: structuredClone(customChips),
+      updated: Date.now(),
+    });
+    showToast(`Saved copy "${baseName} (Copy)"`);
   }
   /** The Tutorials box: pick up where they stopped, with the lesson list open. */
   function openTutorials() {
@@ -1554,14 +1612,33 @@ endmodule`;
       showToast("Loaded circuit from shared URL");
     } else {
       if (fromStorage && fromStorage.components.length > 0) {
-        components = fromStorage.components;
-        wires = fromStorage.wires;
-        if (fromStorage.customChips.length > 0) customChips = fromStorage.customChips;
-        hasSavedDesign = true;
+        const restored: Project = {
+          id: "restored",
+          name: "My saved board",
+          components: fromStorage.components,
+          wires: fromStorage.wires,
+          customChips: fromStorage.customChips,
+          updated: Date.now(),
+        };
         if (!projects.some((p) => p.id === "restored")) {
-          projects = [...projects, { id: "restored", name: "My saved board", components: fromStorage.components, wires: fromStorage.wires, customChips: fromStorage.customChips, updated: Date.now() }];
+          projects = [...projects, restored];
           saveProjects(projects);
         }
+        const latest = [...projects].sort((a, b) => b.updated - a.updated)[0] ?? restored;
+        current = latest;
+        components = latest.components.map((q) => ({ ...q, pinVoltages: {}, state: {}, stressRatio: 0, tempC: 25 }));
+        wires = latest.wires.map((q) => ({ ...q }));
+        if (latest.customChips.length > 0) customChips = latest.customChips;
+        hasSavedDesign = true;
+        lastSaved = snapshot();
+      } else if (projects.length > 0) {
+        const latest = [...projects].sort((a, b) => b.updated - a.updated)[0];
+        current = latest;
+        components = latest.components.map((q) => ({ ...q, pinVoltages: {}, state: {}, stressRatio: 0, tempC: 25 }));
+        wires = latest.wires.map((q) => ({ ...q }));
+        if (latest.customChips.length > 0) customChips = latest.customChips;
+        hasSavedDesign = projects.some((p) => p.id !== "first") || latest.components.length > 0;
+        lastSaved = snapshot();
       } else {
         loadPresetById("led-basic");
       }
@@ -1739,6 +1816,25 @@ endmodule`;
           {/if}
         </button>
       </nav>
+      {#if activeSubpage === "circuit" && !lesson && current}
+        <input
+          class="board-name-input"
+          type="text"
+          aria-label="Board name"
+          placeholder="Untitled board"
+          maxlength="60"
+          bind:value={current.name}
+          on:keydown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          on:blur={() => {
+            if (!current) return;
+            if (!current.name.trim()) current.name = "Untitled board";
+            storeCurrent();
+            showToast(`Saved "${current.name}"`);
+          }}
+        />
+      {/if}
     {/if}
   </div>
 
@@ -1748,8 +1844,13 @@ endmodule`;
         class="preset-select"
         value={activePresetId}
         on:change={(e) => {
-          const pr = PRESETS.find((p) => p.id === e.currentTarget.value);
-          if (pr) openProject({ id: newId(), name: pr.label, components: pr.components, wires: pr.wires, customChips: [], updated: Date.now() });
+          const val = e.currentTarget.value;
+          if (val.startsWith("ex:")) {
+            openExampleByName(val.slice(3));
+          } else {
+            openPresetAsProject(val);
+          }
+          e.currentTarget.value = "";
         }}
         on:mouseenter={(e) =>
           setHover(
@@ -1763,6 +1864,9 @@ endmodule`;
         <option value="" disabled>Examples…</option>
         {#each PRESETS as preset}
           <option value={preset.id}>{preset.label}</option>
+        {/each}
+        {#each EXAMPLES as ex}
+          <option value={`ex:${ex.name}`}>{ex.name}</option>
         {/each}
       </select>{/if}
 
@@ -1829,6 +1933,33 @@ endmodule`;
         </button>
         {#if showExportMenu}
           <div class="export-menu">
+            <div class="menu-section-label">Boards</div>
+            <button
+              on:click={() => {
+                createNewBoard();
+                showExportMenu = false;
+              }}
+            >
+              New Blank Board
+            </button>
+            <button
+              on:click={() => {
+                duplicateCurrentBoard();
+                showExportMenu = false;
+              }}
+            >
+              Duplicate Board
+            </button>
+            <button
+              on:click={() => {
+                storeCurrent();
+                goTo("projects");
+                showExportMenu = false;
+              }}
+            >
+              Saved Boards ({projects.length})
+            </button>
+            <div class="menu-divider"></div>
             <div class="menu-section-label">Simulation Mode</div>
             <div class="menu-mode-row">
               {#each ["realistic", "limited", "sandbox"] as m}
@@ -1865,12 +1996,16 @@ endmodule`;
             <div class="menu-divider"></div>
             <button
               on:click={() => {
+                const slug = (current?.name || "circuit")
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, "-")
+                  .replace(/^-|-$/g, "") || "circuit";
                 downloadTextFile(
-                  "circuit.circuitfab.json",
+                  `${slug}.circuitfab.json`,
                   exportCircuitJson({ components, wires, customChips }),
                 );
                 showExportMenu = false;
-                showToast("Saved circuit.circuitfab.json");
+                showToast(`Saved ${slug}.circuitfab.json`);
               }}
             >
               Save File (.json)
@@ -2126,8 +2261,7 @@ endmodule`;
           class="home-primary-btn"
           on:click={() => {
             lesson = null;
-            loadPresetById("led-basic");
-            activeSubpage = "circuit";
+            openPresetAsProject("led-basic");
           }}
         >
           Start Building
@@ -2162,8 +2296,7 @@ endmodule`;
           class="home-chip"
           on:click={() => {
             lesson = null;
-            loadPresetById("led-basic");
-            activeSubpage = "circuit";
+            openPresetAsProject("led-basic");
           }}
         >
           Simple LED
@@ -2172,8 +2305,7 @@ endmodule`;
           class="home-chip"
           on:click={() => {
             lesson = null;
-            loadPresetById("arduino-npn");
-            activeSubpage = "circuit";
+            openPresetAsProject("arduino-npn");
           }}
         >
           Arduino + NPN
@@ -2182,8 +2314,7 @@ endmodule`;
           class="home-chip"
           on:click={() => {
             lesson = null;
-            loadPresetById("timer-555");
-            activeSubpage = "circuit";
+            openPresetAsProject("timer-555");
           }}
         >
           555 Blinker
@@ -6700,6 +6831,28 @@ endmodule`;
 {#if asking}<Consent on:answer={(e) => answer(e.detail)} />{/if}
 
 <style>
+  .board-name-input {
+    margin-left: 4px;
+    padding: 4px 8px;
+    width: 165px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    user-select: text;
+    transition: border-color 0.12s, background-color 0.12s;
+  }
+  .board-name-input:hover {
+    border-color: var(--peach-border);
+    background: rgba(255, 255, 255, 0.55);
+  }
+  .board-name-input:focus {
+    outline: none;
+    border-color: var(--blue);
+    background: #ffffff;
+  }
   .hint-3d { position: absolute; left: 14px; bottom: 12px; margin: 0; font-size: 13px; color: #fff; background: rgba(23, 25, 28, 0.72); padding: 5px 10px; border-radius: 6px; pointer-events: none; }
   .demo-tag { font-size: 13px; padding: 3px 9px; border-radius: 6px; background: #ffc929; white-space: nowrap; }
   .proj-name { font-size: 15px; font-weight: 600; padding: 5px 8px; width: 190px; border: 1px solid transparent; background: transparent; cursor: text; margin-left: 6px; }
