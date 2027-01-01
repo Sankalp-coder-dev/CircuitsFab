@@ -3,7 +3,7 @@
   import { UNITS, unitOf } from "../lib/course/index.ts";
   export let current: string;
   export let done: string[];
-  const go = createEventDispatcher<{ pick: string }>();
+  const go = createEventDispatcher<{ pick: string; overview: void }>();
   let open = unitOf(current)?.id ?? "";
   let was = current;
   $: if (current !== was) { was = current; open = unitOf(current)?.id ?? open; }
@@ -12,6 +12,9 @@
 </script>
 
 <nav aria-label="Lessons">
+  <button class="overview-btn" on:click={() => go("overview")}>
+    All 13 Units &amp; Debugging Challenges →
+  </button>
   {#each UNITS as u, i}
     <section>
       <button class="unit" aria-expanded={open === u.id} on:click={() => (open = open === u.id ? "" : u.id)}>
@@ -34,6 +37,8 @@
 
 <style>
   nav { flex: 1; min-height: 0; overflow-y: auto; background: #fff; }
+  .overview-btn { padding: 11px 14px; font-size: 13px; font-weight: 600; color: #2563eb; border-bottom: 1px solid #c9ced6; background: #f8fafc; }
+  .overview-btn:hover { background: #eef4ff; }
   section { border-bottom: 1px solid #c9ced6; }
   button { width: 100%; border: 0; border-radius: 0; background: none; text-align: left; display: grid; align-items: center; gap: 8px; }
   .unit { grid-template-columns: 24px minmax(0, 1fr) auto; min-height: 52px; padding: 8px 14px; }

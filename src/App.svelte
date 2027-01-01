@@ -45,6 +45,7 @@
   import { boundsOf } from "./lib/thumb.ts";
   import { EXAMPLES, loadProgress, loadProjects, newId, saveProgress, startSaving, saveProjects, type Project } from "./lib/projects.ts";
   import Projects from "./pages/Projects.svelte";
+  import Learn from "./pages/Learn.svelte";
   import Accuracy from "./pages/Accuracy.svelte";
   import LessonPanel from "./pages/LessonPanel.svelte";
   import Doctor from "./pages/Doctor.svelte";
@@ -530,11 +531,24 @@
     const r = svgEl.getBoundingClientRect();
     pan = { x: r.width / 2 - c.x * GRID * zoom, y: r.height * 0.4 - c.y * GRID * zoom };
   }
-  function goTo(page: AppSubpage) {
+  function goTo(page: AppSubpage, push = true) {
     storeCurrent();
     clearHover();
     showExportMenu = false;
     activeSubpage = page;
+    if (push && typeof window !== "undefined") {
+      try {
+        const url = new URL(window.location.href);
+        if (page === "home") {
+          url.searchParams.delete("page");
+          url.searchParams.delete("lesson");
+        } else {
+          url.searchParams.set("page", page);
+          if (page !== "circuit") url.searchParams.delete("lesson");
+        }
+        window.history.pushState({ page }, "", url.toString());
+      } catch { /* ignore history errors */ }
+    }
   }
 
   function handleImportFile(e: Event) {
@@ -1641,10 +1655,15 @@ endmodule`;
   }
 
   onMount(() => {
-    const presetParam = new URLSearchParams(window.location.search).get("preset");
+    const urlParams = new URLSearchParams(window.location.search);
+    const presetParam = urlParams.get("preset");
+    const lessonParam = urlParams.get("lesson");
+    const pageParam = urlParams.get("page") as AppSubpage | null;
     const fromHash = decodeCircuitFromHash(window.location.hash);
-    const fromStorage = !fromHash && !presetParam ? loadCircuitFromLocalStorage() : null;
-    if (presetParam && PRESETS.some((p) => p.id === presetParam)) {
+    const fromStorage = !fromHash && !presetParam && !lessonParam ? loadCircuitFromLocalStorage() : null;
+    if (lessonParam && lessonById(lessonParam)) {
+      openLesson(lessonParam);
+    } else if (presetParam && PRESETS.some((p) => p.id === presetParam)) {
       loadPresetById(presetParam);
       activeSubpage = "circuit";
     } else if (fromHash) {
@@ -1690,6 +1709,16 @@ endmodule`;
       current = { id: newId(), name: fromHash ? "Shared circuit" : "Example", components, wires, customChips, updated: Date.now() };
       fitView();
     }
+    if (pageParam && ["projects", "learn", "accuracy", "labs", "fpga", "ide", "stress", "glossary", "about", "circuit"].includes(pageParam) && !lessonParam && !presetParam && !fromHash) {
+      activeSubpage = pageParam;
+    }
+    const onPopState = () => {
+      const p = new URLSearchParams(window.location.search).get("page") as AppSubpage | null;
+      const l = new URLSearchParams(window.location.search).get("lesson");
+      if (l && lessonById(l)) openLesson(l);
+      else activeSubpage = p && ["projects", "learn", "accuracy", "labs", "fpga", "ide", "stress", "glossary", "about", "circuit"].includes(p) ? p : "home";
+    };
+    window.addEventListener("popstate", onPopState);
     window.addEventListener("pagehide", storeCurrent);
 
     let frame = 0;
@@ -1786,6 +1815,7 @@ endmodule`;
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("popstate", onPopState);
     };
   });
 
@@ -1843,7 +1873,7 @@ endmodule`;
 
         <button
           class="subpage-btn"
-          class:active={activeSubpage === "circuit" && !!lesson}
+          class:active={activeSubpage === "learn" || (activeSubpage === "circuit" && !!lesson)}
           on:click={openTutorials}
         >
           Tutorial
@@ -1889,7 +1919,7 @@ endmodule`;
     {/if}
   </div>
 
-  {#if activeSubpage !== "home" && activeSubpage !== "projects" && activeSubpage !== "accuracy" && activeSubpage !== "about"}
+  {#if activeSubpage !== "home" && activeSubpage !== "projects" && activeSubpage !== "learn" && activeSubpage !== "accuracy" && activeSubpage !== "about"}
     <div class="banner-right">
       {#if !lesson}<select
         class="preset-select"
@@ -2171,6 +2201,19 @@ endmodule`;
 
 {#if activeSubpage === "projects"}
   <Projects {projects} {progress} saving={ok !== "no"} on:open={(e) => openProject(e.detail)} on:changed={(e) => { projects = e.detail; if (current && !projects.some((p) => p.id === current?.id)) current = null; }} on:tutorials={openTutorials} on:save={() => answer(true)} on:import={() => importFileInput?.click()} />
+{:else if activeSubpage === "learn"}
+  <Learn
+    on:lesson={(e) => openLesson(e.detail)}
+    on:tour={(e) =>
+      openProject({
+        id: newId(),
+        name: e.detail.label,
+        components: e.detail.initialComponents.map((c) => ({ ...c })),
+        wires: e.detail.initialWires.map((w) => ({ ...w })),
+        customChips: [],
+        updated: Date.now(),
+      })}
+  />
 {:else if activeSubpage === "accuracy"}
   <Accuracy />
 {/if}
@@ -2417,16 +2460,25 @@ endmodule`;
         </article>
 
         <article class="lab-card">
-          <h2>Tutorials</h2>
+          <h2>Course &amp; Challenges</h2>
           <p>
-            The full course, from your first loop to a working computer.
+            84 interactive lessons across 13 units plus hands-on debugging
+            challenges, from your first loop to a working computer.
           </p>
-          <button
-            class="lab-launch-btn"
-            on:click={openTutorials}
-          >
-            Open Tutorials →
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button
+              class="lab-launch-btn"
+              on:click={() => goTo("learn")}
+            >
+              Browse All Units →
+            </button>
+            <button
+              class="lab-launch-btn"
+              on:click={openTutorials}
+            >
+              Resume Lesson →
+            </button>
+          </div>
         </article>
 
         <article class="lab-card">
@@ -2552,7 +2604,7 @@ endmodule`;
       </div>
 
       {#if lesson && sidebarTab === "lessons"}
-        <LessonList current={lesson.id} done={progress.done} on:pick={(e) => openLesson(e.detail)} />
+        <LessonList current={lesson.id} done={progress.done} on:pick={(e) => openLesson(e.detail)} on:overview={() => goTo("learn")} />
       {:else if sidebarTab === "parts"}
       {#if !kit}
       <input class="part-search" id="part-search" type="search" placeholder={`Search ${CATALOG.length} parts`} aria-label="Search parts" bind:value={partSearch} />
