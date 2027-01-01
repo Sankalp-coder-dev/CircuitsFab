@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://circuits-fab.vercel.app/sitemap.xml
+Sitemap: https://circuitfab.vercel.app/sitemap.xml

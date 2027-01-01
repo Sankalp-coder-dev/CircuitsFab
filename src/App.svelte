@@ -32,18 +32,29 @@
     getPinWorldPos,
   } from "./lib/catalog.ts";
   import { stepCircuitPhysics } from "./lib/physics.ts";
+  import { tick as afterRender } from "svelte";
+  import { EXTRA, GROUPS, groupOf, extentOf, extraSvg, primaryVoltage } from "./lib/moreParts.ts";
+  import { act, find, kindsOf, Watcher, type Lesson } from "./lib/course/engine.ts";
+  import { lessonById, lessonParts, numberOf } from "./lib/course/index.ts";
+  import { LESSONS } from "./lib/course/index.ts";
+  import LessonList from "./pages/LessonList.svelte";
+  import Consent from "./pages/Consent.svelte";
+  import { consent, setConsent } from "./lib/consent.ts";
+  import { routeAll, pathD, standsUp, type Path } from "./lib/route.ts";
+  import { diagnose, type Finding } from "./lib/doctor.ts";
+  import { boundsOf } from "./lib/thumb.ts";
+  import { loadProgress, loadProjects, newId, saveProgress, startSaving, saveProjects, type Project } from "./lib/projects.ts";
+  import Home from "./pages/Home.svelte";
+  import Projects from "./pages/Projects.svelte";
+  import Accuracy from "./pages/Accuracy.svelte";
+  import LessonPanel from "./pages/LessonPanel.svelte";
+  import Doctor from "./pages/Doctor.svelte";
+  import Board3DView from "./pages/Board3DView.svelte";
   import {
     PRESETS,
-    TUTORIALS,
     type CircuitPreset,
-    type GuidedTutorial,
   } from "./lib/presets.ts";
-  import {
-    getResistorColorBands,
-    renderCircuit3D,
-    type Camera3D,
-    type HitTarget3D,
-  } from "./lib/renderer3d.ts";
+  import { getResistorColorBands } from "./lib/renderer3d.ts";
   import {
     DEFAULT_ARDUINO_CODE,
     compileArduinoCode,
@@ -60,7 +71,6 @@
     generateSpiceNetlist,
     importCircuitJson,
     loadCircuitFromLocalStorage,
-    saveCircuitToLocalStorage,
   } from "./lib/exportUtils.ts";
   import {
     askAiTutorAsync,
@@ -104,25 +114,13 @@
   let show3DDrawer = false;
   let full3D = false;
   let showBomDrawer = false;
-  let sidebarTab: "parts" | "board" = "parts";
+  let sidebarTab: "parts" | "board" | "lessons" = "parts";
   let sidebarCollapsed = false;
   let physicalDrawingMode = false;
   let chipXray = true;
 
-  let cam3D: Camera3D = {
-    yaw: -0.55,
-    pitch: 0.82,
-    zoom: 0.92,
-    panX: 0,
-    panY: 10,
-    xray: true,
-  };
-  let canvas3dEl: HTMLCanvasElement;
-  let hitTargets3D: HitTarget3D[] = [];
+  let view3d: Board3DView;
   let inspected3DCompId: string | null = null;
-  let isOrbiting3D = false;
-  let isPanning3D = false;
-  let orbitStart = { x: 0, y: 0, yaw: 0, pitch: 0, panX: 0, panY: 0 };
 
   let stressConfig: StressConfig = {
     ambientTempC: 25,
@@ -164,10 +162,6 @@
   );
 
   // Interactive Beginner Tutorial Dock State (Runs right on the live canvas!)
-  let showTutorialBar = false;
-  let activeTutorial: GuidedTutorial = TUTORIALS[0];
-  let tutorialStepIdx = 0;
-  let tutorialCompleted = false;
 
   // Simulation loop state
   let running = true;
@@ -180,6 +174,7 @@
   let activeCategory: ComponentCategory = "analog";
   let glossaryFilter: ComponentCategory | "all" | "concepts" = "concepts";
   let repairReport: RepairReport | null = null;
+  let showShortcuts = false;
   let glossarySearch = "";
 
   // Undo / Redo History Stack
@@ -187,7 +182,6 @@
   let redoStack: { components: CircuitComponent[]; wires: Wire[] }[] = [];
 
   // Share/Export Toast
-  let stress3dEl: HTMLCanvasElement;
   let statusToast = "";
   let showExportMenu = false;
 
@@ -207,7 +201,6 @@
       },
     ];
     redoStack = [];
-    saveCircuitToLocalStorage({ components, wires, customChips });
   }
 
   function undo() {
@@ -250,6 +243,200 @@
 
   let importFileInput: HTMLInputElement;
 
+  // ---------- projects, lessons and the circuit check ----------
+  let projects: Project[] = loadProjects();
+  let current: Project | null = null;
+  let lesson: Lesson | null = null;
+  let lessonStep = 0;
+  let lessonDone = false;
+  let watcher = new Watcher({});
+  let findings: Finding[] = [];
+  let lastSaved = "";
+  let holdUntil = 0;
+  let partSearch = "";
+  let activeGroup = "All";
+
+  function freshBoard(c: CircuitComponent[], w: Wire[], chips: CustomChipDefinition[] = []) {
+    components = c.map((q) => ({ ...q, pinVoltages: {}, state: {}, stressRatio: 0, tempC: 25 }));
+    wires = w.map((q) => ({ ...q }));
+    customChips = chips.length ? chips : [...INITIAL_CUSTOM_CHIPS];
+    undoStack = [];
+    redoStack = [];
+    probeHistory = [];
+    selectedCompId = null;
+    wiringFrom = null;
+    repairReport = null;
+    findings = [];
+    running = true;
+    activePresetId = "";
+  }
+  async function fitView() {
+    await afterRender();
+    if (!svgEl || components.length === 0) return;
+    const r = svgEl.getBoundingClientRect();
+    if (r.width < 50) return;
+    const b = boundsOf(components, customChips);
+    const padT = 124, padB = 70, padX = window.innerWidth < 860 ? 60 : 104;
+    const low = lesson && window.innerWidth <= 860 ? r.height * 0.46 : 0;
+    const h = Math.max(120, r.height - padT - padB - low);
+    zoom = Math.max(0.3, Math.min(1.15, (r.width - 2 * padX) / (b.x1 - b.x0), h / (b.y1 - b.y0)));
+    pan = { x: (r.width - (b.x0 + b.x1) * zoom) / 2, y: padT + (h - (b.y1 - b.y0) * zoom) / 2 - b.y0 * zoom };
+  }
+  const snapshot = () => JSON.stringify([components.map((c) => [c.id, c.type, c.x, c.y, c.rotation, c.value, c.param2, c.switchClosed, c.label, c.blown]), wires.map((w) => [w.fromCompId, w.fromPinId, w.toCompId, w.toPinId]), current?.name]);
+  function storeCurrent() {
+    if (!current) return;
+    const snap = snapshot();
+    if (snap === lastSaved) return;
+    lastSaved = snap;
+    current = { ...current, components: structuredClone(components), wires: structuredClone(wires), customChips: structuredClone(customChips), updated: Date.now() };
+    projects = [...projects.filter((p) => p.id !== current!.id), current];
+    saveProjects(projects);
+  }
+  function openProject(p: Project) {
+    storeCurrent();
+    current = p;
+    lesson = null;
+    freshBoard(p.components, p.wires, p.customChips);
+    if (!projects.some((q) => q.id === p.id)) {
+      projects = [...projects, p];
+      saveProjects(projects);
+    }
+    lastSaved = snapshot();
+    sidebarTab = "parts";
+    sidebarCollapsed = window.innerWidth < 700;
+    activeSubpage = "circuit";
+    fitView();
+  }
+  /** The Tutorials box: pick up where they stopped, with the lesson list open. */
+  function openTutorials() {
+    const last = lessonById(progress.last);
+    const l = last && !progress.done.includes(last.id) ? last : LESSONS.find((x) => !progress.done.includes(x.id)) ?? last ?? LESSONS[0];
+    if (!lesson || lesson.id !== l.id) openLesson(l.id);
+    sidebarTab = "lessons";
+    sidebarCollapsed = false;
+    activeSubpage = "circuit";
+    fitView();
+  }
+  function openLesson(id: string) {
+    const l = lessonById(id);
+    if (!l) return;
+    storeCurrent();
+    current = null;
+    beginLesson(l, progress.done.includes(id) ? 0 : Math.min(progress.steps[id] ?? 0, l.steps.length - 1));
+    sidebarTab = "parts";
+    sidebarCollapsed = window.innerWidth < 860;
+    fitView();
+  }
+  /** Set up a lesson. Starting part way in rebuilds the board up to that step. */
+  function beginLesson(l: Lesson, from = 0) {
+    let b = act({ components: [], wires: [] }, l.start);
+    for (let i = 0; i < from; i++) if (l.steps[i].do) b = act(b, l.steps[i].do!, kindsOf(l));
+    freshBoard(b.components, b.wires);
+    lesson = l;
+    lessonStep = from;
+    lessonDone = false;
+    hintOn = false;
+    watcher = new Watcher(kindsOf(l));
+    holdUntil = simTime + 0.12;
+    setPhysicsModeQuiet();
+    activeSubpage = "circuit";
+    progress = { ...progress, last: l.id };
+    saveProgress(progress);
+    fitView();
+  }
+  function keepBoard() {
+    if (!lesson) return;
+    const p: Project = { id: newId(), name: lesson.title, components: structuredClone(components), wires: structuredClone(wires), customChips: [], updated: Date.now() };
+    projects = [...projects, p];
+    saveProjects(projects);
+    showToast("Copied to your circuits");
+  }
+  let progress = loadProgress();
+  let hintOn = false;
+  let ok = consent();
+  $: asking = ok === null && !["home", "about", "accuracy"].includes(activeSubpage);
+  function answer(yes: boolean) {
+    if (yes) startSaving();
+    else setConsent(false);
+    ok = consent();
+  }
+  $: kit = lesson ? lessonParts(lesson) : null;
+  // a hint points at the places on the board that the step is about
+  $: hintRings = hintOn && lesson && !lessonDone ? ringsFor(lesson.steps[lessonStep]?.do ?? [], components) : [];
+  function ringsFor(todo: string[], cs: CircuitComponent[]) {
+    const out: { x: number; y: number; r: number }[] = [];
+    for (const a of todo) {
+      const w = a.split(/\s+/);
+      for (const ref of w[0] === "add" ? [] : w[0] === "wire" || w[0] === "unwire" ? w.slice(1, 3) : w.slice(1, 2)) {
+        const i = ref.lastIndexOf(".");
+        const c = find({ components: cs, wires: [] }, i > 0 ? ref.slice(0, i) : ref, watcher.kinds);
+        if (!c) continue;
+        const pin = i > 0 ? getComponentPins(c, customChips).find((q) => q.id === ref.slice(i + 1)) : undefined;
+        const at = pin ? getPinWorldPos(c, pin) : c;
+        out.push({ x: at.x * GRID, y: at.y * GRID, r: pin ? 15 : 46 });
+      }
+    }
+    return out;
+  }
+  $: wanted = hintOn && lesson && !lessonDone ? (lesson.steps[lessonStep]?.do ?? []).filter((a) => a.startsWith("add ")).map((a) => a.split(/\s+/)[2]) : [];
+  function setPhysicsModeQuiet() {
+    stressConfig = { ...stressConfig, physicsMode: "realistic", burnoutEnabled: true, voltageSurge: 1, clockOverdrive: 1, emiNoiseV: 0, ambientTempC: 25 };
+  }
+  function lessonAdvance() {
+    if (!lesson) return;
+    watcher.reset();
+    hintOn = false;
+    holdUntil = simTime + 0.1;
+    if (lessonStep + 1 < lesson.steps.length) {
+      lessonStep += 1;
+      progress = { ...progress, steps: { ...progress.steps, [lesson.id]: Math.max(progress.steps[lesson.id] ?? 0, lessonStep) } };
+    } else {
+      lessonDone = true;
+      progress = { ...progress, done: progress.done.includes(lesson.id) ? progress.done : [...progress.done, lesson.id], steps: { ...progress.steps, [lesson.id]: lesson.steps.length } };
+    }
+    saveProgress(progress);
+  }
+  function lessonDoIt() {
+    const st = lesson?.steps[lessonStep];
+    if (!lesson || !st?.do) return;
+    pushHistory();
+    try {
+      const b = act({ components, wires }, st.do, watcher.kinds);
+      components = b.components;
+      wires = b.wires;
+    } catch {
+      // the learner's board has drifted from the lesson: rebuild it up to this step
+      let b = act({ components: [], wires: [] }, lesson.start);
+      for (let i = 0; i <= lessonStep; i++) if (lesson.steps[i].do) b = act(b, lesson.steps[i].do!, watcher.kinds);
+      components = b.components;
+      wires = b.wires;
+      showToast("Rebuilt the board to this step");
+    }
+    watcher.reset();
+    if (!st.check) lessonAdvance();
+    fitView();
+  }
+  function applyFix(f: Finding) {
+    if (!f.fix) return;
+    pushHistory();
+    stressConfig.repairGraceUntil = simTime + 0.06;
+    components = f.fix.run(components);
+    findings = [];
+  }
+  function showPart(id: string) {
+    selectedCompId = id;
+    const c = components.find((q) => q.id === id);
+    if (!c || !svgEl) return;
+    const r = svgEl.getBoundingClientRect();
+    pan = { x: r.width / 2 - c.x * GRID * zoom, y: r.height * 0.4 - c.y * GRID * zoom };
+  }
+  function goTo(page: AppSubpage) {
+    storeCurrent();
+    clearHover();
+    showExportMenu = false;
+    activeSubpage = page;
+  }
+
   function handleImportFile(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -270,13 +457,7 @@
         showToast("Invalid .circuitfab.json save file");
         return;
       }
-      pushHistory();
-      components = parsed.components;
-      wires = parsed.wires;
-      if (parsed.customChips.length > 0) customChips = parsed.customChips;
-      selectedCompId = components[0]?.id ?? null;
-      probeHistory = [];
-      activeSubpage = "circuit";
+      openProject({ id: newId(), name: file.name.replace(/(\.circuitfab)?\.json$/i, ""), components: parsed.components, wires: parsed.wires, customChips: parsed.customChips, updated: Date.now() });
       showToast(`Imported ${file.name}`);
     };
     reader.readAsText(file);
@@ -365,8 +546,6 @@
   }
 
   function loadPreset(preset: CircuitPreset) {
-    showTutorialBar = false;
-    tutorialCompleted = false;
     activePresetId = preset.id;
     stressConfig.burnoutEnabled = false;
     stressConfig.burnoutEnabled =
@@ -398,70 +577,6 @@
     }
     components = [...components];
     wires = [...wires];
-  }
-
-  function startTutorial(tut: GuidedTutorial) {
-    activeSubpage = "circuit";
-    showTutorialBar = true;
-    activeTutorial = tut;
-    activePresetId = tut.id;
-    tutorialStepIdx = 0;
-    tutorialCompleted = false;
-    stressConfig.burnoutEnabled = false;
-    stressConfig.burnoutEnabled =
-      (stressConfig.physicsMode ?? "realistic") === "realistic";
-    stressConfig.voltageSurge = 1.0;
-    components = tut.initialComponents.map((c) => ({
-      ...c,
-      blown: false,
-      pinVoltages: {},
-      state: {},
-    }));
-    wires = tut.initialWires.map((w) => ({ ...w }));
-    probeHistory = [];
-    simTime = 0;
-    selectedCompId = components[0]?.id ?? null;
-    wiringFrom = null;
-    for (let i = 0; i < 10; i++) {
-      stepCircuitPhysics(
-        components,
-        wires,
-        customChips,
-        simTime,
-        0.002,
-        stressConfig,
-        compiledArduino,
-      );
-    }
-    components = [...components];
-    wires = [...wires];
-  }
-
-  function doCurrentTutorialStep() {
-    if (!showTutorialBar || tutorialCompleted) return;
-    const step = activeTutorial.steps[tutorialStepIdx];
-    if (!step) return;
-    const res = step.autoDo(components, wires);
-    components = [...res.components];
-    wires = [...res.wires];
-    for (let i = 0; i < 15; i++) {
-      stepCircuitPhysics(
-        components,
-        wires,
-        customChips,
-        simTime,
-        0.002,
-        stressConfig,
-        compiledArduino,
-      );
-    }
-    components = [...components];
-    wires = [...wires];
-    if (tutorialStepIdx + 1 < activeTutorial.steps.length) {
-      tutorialStepIdx += 1;
-    } else {
-      tutorialCompleted = true;
-    }
   }
 
   // Smart Non-Overlapping Grid Spot Finder so added components never pile on top of existing parts!
@@ -555,6 +670,16 @@
       color = "#6042A6";
     }
 
+    if (EXTRA[type]) {
+      let n = 1;
+      while (components.some((c) => c.label === `${EXTRA[type].prefix}${n}`)) n++;
+      label = `${EXTRA[type].prefix}${n}`;
+    } else if (type !== "CUSTOM_IC" && components.some((c) => c.label === label)) {
+      const stem = label.replace(/\d+$/, "");
+      let n = 1;
+      while (components.some((c) => c.label === `${stem}${n}`)) n++;
+      label = `${stem}${n}`;
+    }
     const spot = dropPos ?? findFreeGridSpot();
 
     const newComp: CircuitComponent = {
@@ -572,7 +697,7 @@
         components.filter((c) => c.probed).length < 3 &&
         type !== "GND" &&
         type !== "SEG7",
-      switchClosed: true,
+      switchClosed: !EXTRA[type]?.offAtStart,
       fpgaProfile: type === "FPGA" ? "FULL-ADD" : undefined,
       fpgaLutY0: type === "FPGA" ? FPGA_PROFILES["FULL-ADD"].lutY0 : undefined,
       fpgaLutY1: type === "FPGA" ? FPGA_PROFILES["FULL-ADD"].lutY1 : undefined,
@@ -585,10 +710,10 @@
       state: {},
     };
 
+    pushHistory();
     components = [...components, newComp];
     selectedCompId = newComp.id;
     activeSubpage = "circuit";
-    pushHistory();
   }
 
   // Beginner Helper: 1-Click Auto-Wire Selected Component to Nearest Pins!
@@ -696,7 +821,6 @@
     probeHistory = [];
     selectedCompId = null;
     wiringFrom = null;
-    showTutorialBar = false;
   }
 
   function applyRepairResult(report: RepairReport) {
@@ -1186,7 +1310,7 @@ endmodule`;
 
     if (draggingCompId && !pointerMovedDuringDrag) {
       const clicked = components.find((c) => c.id === draggingCompId);
-      if (clicked && (clicked.type === "LOGIC_IN" || clicked.type === "SW")) {
+      if (clicked && (clicked.type === "LOGIC_IN" || clicked.type === "SW" || EXTRA[clicked.type]?.click)) {
         components = components.map((c) =>
           c.id === clicked.id ? { ...c, switchClosed: !c.switchClosed } : c,
         );
@@ -1210,68 +1334,6 @@ endmodule`;
       y: my - ((my - pan.y) / zoom) * nextZoom,
     };
     zoom = nextZoom;
-  }
-
-  function on3DPointerDown(e: PointerEvent) {
-    if (e.button === 2 || e.shiftKey) {
-      isPanning3D = true;
-    } else {
-      isOrbiting3D = true;
-    }
-    orbitStart = {
-      x: e.clientX,
-      y: e.clientY,
-      yaw: cam3D.yaw,
-      pitch: cam3D.pitch,
-      panX: cam3D.panX,
-      panY: cam3D.panY,
-    };
-  }
-
-  function on3DPointerMove(e: PointerEvent) {
-    if (isOrbiting3D) {
-      const dx = e.clientX - orbitStart.x;
-      const dy = e.clientY - orbitStart.y;
-      cam3D.yaw = orbitStart.yaw + dx * 0.008;
-      cam3D.pitch = Math.max(
-        0.25,
-        Math.min(1.45, orbitStart.pitch + dy * 0.007),
-      );
-    } else if (isPanning3D) {
-      cam3D.panX = orbitStart.panX + (e.clientX - orbitStart.x);
-      cam3D.panY = orbitStart.panY + (e.clientY - orbitStart.y);
-    }
-  }
-
-  function on3DPointerUp(e: PointerEvent) {
-    const moved = Math.hypot(
-      e.clientX - orbitStart.x,
-      e.clientY - orbitStart.y,
-    );
-    if (moved < 6 && canvas3dEl) {
-      const rect = canvas3dEl.getBoundingClientRect();
-      const tx = e.clientX - rect.left;
-      const ty = e.clientY - rect.top;
-      // Search top-most (last drawn) hit target first
-      let found: string | null = null;
-      for (let i = hitTargets3D.length - 1; i >= 0; i--) {
-        const ht = hitTargets3D[i];
-        if (Math.hypot(tx - ht.sx, ty - ht.sy) <= ht.r) {
-          found = ht.compId;
-          break;
-        }
-      }
-      inspected3DCompId = found;
-      if (found) selectedCompId = found;
-    }
-    isOrbiting3D = false;
-    isPanning3D = false;
-  }
-
-  function on3DWheel(e: WheelEvent) {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    cam3D.zoom = Math.max(0.4, Math.min(2.4, cam3D.zoom * factor));
   }
 
   function onComponentPointerDown(e: PointerEvent, comp: CircuitComponent) {
@@ -1300,72 +1362,7 @@ endmodule`;
     finishWireTo(comp.id, pin.id);
   }
 
-  function getWirePoints(w: Wire): {
-    x1: number;
-    y1: number;
-    mx: number;
-    my: number;
-    x2: number;
-    y2: number;
-    pathD: string;
-  } | null {
-    const c1 = components.find((c) => c.id === w.fromCompId);
-    const c2 = components.find((c) => c.id === w.toCompId);
-    if (!c1 || !c2) return null;
-    const p1 = getComponentPins(c1, customChips).find(
-      (p) => p.id === w.fromPinId,
-    );
-    const p2 = getComponentPins(c2, customChips).find(
-      (p) => p.id === w.toPinId,
-    );
-    if (!p1 || !p2) return null;
-    const pos1 = getPinWorldPos(c1, p1);
-    const pos2 = getPinWorldPos(c2, p2);
-    const x1 = pos1.x * GRID;
-    const y1 = pos1.y * GRID;
-    const x2 = pos2.x * GRID;
-    const y2 = pos2.y * GRID;
-    let mx = x2;
-    let my = y1;
-    // Choose the L-bend corner that avoids passing directly through another component center
-    const corner1Blocked = components.some(
-      (c) =>
-        c.id !== w.fromCompId &&
-        c.id !== w.toCompId &&
-        Math.hypot(c.x * GRID - x2, c.y * GRID - y1) < GRID * 0.9,
-    );
-    if (corner1Blocked) {
-      mx = x1;
-      my = y2;
-    }
-    // Avoid routing vertically through UNO's A0 pin when wiring from below up to UNO.GND
-    if (
-      c2.type === "ARDUINO" &&
-      w.toPinId === "GND" &&
-      y1 > y2 &&
-      Math.abs(x1 - x2) < GRID * 3
-    ) {
-      const clearX = x2 - GRID;
-      return {
-        x1,
-        y1,
-        mx: clearX,
-        my: y1,
-        x2,
-        y2,
-        pathD: `M ${x1} ${y1} L ${clearX} ${y1} L ${clearX} ${y2} L ${x2} ${y2}`,
-      };
-    }
-    return {
-      x1,
-      y1,
-      mx,
-      my,
-      x2,
-      y2,
-      pathD: `M ${x1} ${y1} L ${mx} ${my} L ${x2} ${y2}`,
-    };
-  }
+  $: routes = routeAll(components, wires, customChips);
 
   function wireColor(v: number): string {
     if (v > 0.35) return "#2D70B3";
@@ -1373,55 +1370,23 @@ endmodule`;
     return "#6E7781";
   }
 
-  function getElectronDots(
-    pts: {
-      x1: number;
-      y1: number;
-      mx: number;
-      my: number;
-      x2: number;
-      y2: number;
-    },
-    current: number,
-    phase: number,
-  ): { x: number; y: number }[] {
-    const seg1 = Math.hypot(pts.mx - pts.x1, pts.my - pts.y1);
-    const seg2 = Math.hypot(pts.x2 - pts.mx, pts.y2 - pts.my);
-    const total = seg1 + seg2;
-    if (total < 6 || Math.abs(current) < 1e-6) return [];
-
+  function getElectronDots(path: Path, current: number, phase: number): { x: number; y: number }[] {
+    if (Math.abs(current) < 1e-6) return [];
     const spacing = 26;
-    const count = Math.max(1, Math.floor(total / spacing));
-    const dir = current >= 0 ? 1 : -1;
-    const speedScale = Math.min(
-      3.5,
-      Math.max(0.25, Math.log10(Math.abs(current) * 1e4 + 1)),
-    );
-    const offset =
-      (((phase * dir * speedScale * 30) % spacing) + spacing) % spacing;
-
+    const speedScale = Math.min(3.5, Math.max(0.25, Math.log10(Math.abs(current) * 1e4 + 1)));
+    let d = (((phase * (current >= 0 ? 1 : -1) * speedScale * 30) % spacing) + spacing) % spacing;
     const dots: { x: number; y: number }[] = [];
-    for (let i = 0; i < count; i++) {
-      const d = i * spacing + offset;
-      if (d > total) continue;
-      if (d <= seg1 && seg1 > 0) {
-        const t = d / seg1;
-        dots.push({
-          x: pts.x1 + (pts.mx - pts.x1) * t,
-          y: pts.y1 + (pts.my - pts.y1) * t,
-        });
-      } else if (seg2 > 0) {
-        const t = (d - seg1) / seg2;
-        dots.push({
-          x: pts.mx + (pts.x2 - pts.mx) * t,
-          y: pts.my + (pts.y2 - pts.my) * t,
-        });
-      }
+    for (let i = 1; i < path.length; i++) {
+      const [ax, ay] = path[i - 1], [bx, by] = path[i];
+      const len = Math.hypot(bx - ax, by - ay) * GRID;
+      for (; d <= len && len > 0; d += spacing) dots.push({ x: ax * GRID + ((bx - ax) * GRID * d) / len, y: ay * GRID + ((by - ay) * GRID * d) / len });
+      d -= len;
     }
     return dots;
   }
 
   function getCompPrimaryVoltage(comp: CircuitComponent): number {
+    if (EXTRA[comp.type]) return primaryVoltage(comp);
     if (comp.type === "ARDUINO") return comp.pinVoltages.D13 ?? 0;
     if (comp.type === "IC555") return comp.pinVoltages.OUT ?? 0;
     if (comp.type === "FPGA") return comp.pinVoltages.Y0 ?? 0;
@@ -1552,62 +1517,6 @@ endmodule`;
     }
   }
 
-  function render3DViewport() {
-    if (!canvas3dEl || !show3DDrawer || activeSubpage !== "circuit") return;
-    const rect = canvas3dEl.parentElement?.getBoundingClientRect();
-    if (
-      rect &&
-      (canvas3dEl.width !== Math.floor(rect.width) ||
-        canvas3dEl.height !== Math.floor(rect.height))
-    ) {
-      canvas3dEl.width = Math.floor(rect.width);
-      canvas3dEl.height = Math.floor(rect.height);
-    }
-    const ctx = canvas3dEl.getContext("2d");
-    if (!ctx) return;
-    cam3D.xray = chipXray;
-    hitTargets3D = renderCircuit3D(
-      ctx,
-      canvas3dEl.width,
-      canvas3dEl.height,
-      components,
-      wires,
-      customChips,
-      cam3D,
-      GRID,
-      animPhase,
-      selectedCompId,
-    );
-  }
-
-  function renderStress3DViewport() {
-    if (!stress3dEl || activeSubpage !== "stress") return;
-    const rect = stress3dEl.parentElement?.getBoundingClientRect();
-    if (
-      rect &&
-      (stress3dEl.width !== Math.floor(rect.width) ||
-        stress3dEl.height !== Math.floor(rect.height))
-    ) {
-      stress3dEl.width = Math.floor(rect.width);
-      stress3dEl.height = Math.floor(rect.height);
-    }
-    const ctx = stress3dEl.getContext("2d");
-    if (!ctx) return;
-    cam3D.xray = chipXray;
-    renderCircuit3D(
-      ctx,
-      stress3dEl.width,
-      stress3dEl.height,
-      components,
-      wires,
-      customChips,
-      cam3D,
-      GRID,
-      animPhase,
-      selectedCompId,
-    );
-  }
-
   function toSliderVal(
     comp: CircuitComponent,
     cat: ReturnType<typeof getCatalogItem>,
@@ -1631,48 +1540,6 @@ endmodule`;
     return Math.round(val / mag) * mag;
   }
 
-  function getTutorialHighlight(step: GuidedTutorial["steps"][number]): {
-    x1: number;
-    y1: number;
-    x2?: number;
-    y2?: number;
-  } | null {
-    if (!step.targetCompId) return null;
-    const c1 = components.find((c) => c.id === step.targetCompId);
-    if (!c1) return null;
-    let x1 = c1.x * GRID;
-    let y1 = c1.y * GRID;
-    if (step.targetPinId) {
-      const p1 = getComponentPins(c1, customChips).find(
-        (p) => p.id === step.targetPinId,
-      );
-      if (p1) {
-        const w1 = getPinWorldPos(c1, p1);
-        x1 = w1.x * GRID;
-        y1 = w1.y * GRID;
-      }
-    }
-    if (step.toCompId) {
-      const c2 = components.find((c) => c.id === step.toCompId);
-      if (c2) {
-        let x2 = c2.x * GRID;
-        let y2 = c2.y * GRID;
-        if (step.toPinId) {
-          const p2 = getComponentPins(c2, customChips).find(
-            (p) => p.id === step.toPinId,
-          );
-          if (p2) {
-            const w2 = getPinWorldPos(c2, p2);
-            x2 = w2.x * GRID;
-            y2 = w2.y * GRID;
-          }
-        }
-        return { x1, y1, x2, y2 };
-      }
-    }
-    return { x1, y1 };
-  }
-
   onMount(() => {
     const presetParam = new URLSearchParams(window.location.search).get("preset");
     const fromHash = decodeCircuitFromHash(window.location.hash);
@@ -1686,18 +1553,24 @@ endmodule`;
       if (fromHash.customChips.length > 0) customChips = fromHash.customChips;
       activeSubpage = "circuit";
       showToast("Loaded circuit from shared URL");
-    } else if (fromStorage && fromStorage.components.length > 0) {
-      components = fromStorage.components;
-      wires = fromStorage.wires;
-      if (fromStorage.customChips.length > 0)
-        customChips = fromStorage.customChips;
-      hasSavedDesign = true;
     } else {
+      if (fromStorage && fromStorage.components.length > 0 && !projects.some((p) => p.id === "restored")) {
+        // bring a board saved by the older version into the gallery
+        projects = [...projects, { id: "restored", name: "My saved board", components: fromStorage.components, wires: fromStorage.wires, customChips: fromStorage.customChips, updated: Date.now() }];
+        saveProjects(projects);
+      }
       loadPresetById("led-basic");
     }
+    if (fromHash || presetParam) {
+      current = { id: newId(), name: fromHash ? "Shared circuit" : "Example", components, wires, customChips, updated: Date.now() };
+      fitView();
+    }
+    window.addEventListener("pagehide", storeCurrent);
 
+    let frame = 0;
     const tick = () => {
-      if (running && components.length > 0) {
+      const busy = activeSubpage !== "home" && activeSubpage !== "projects" && activeSubpage !== "accuracy";
+      if (running && busy && components.length > 0) {
         const subSteps = 4;
         const dt = (0.0025 * simSpeed) / subSteps;
         for (let s = 0; s < subSteps; s++) {
@@ -1711,7 +1584,15 @@ endmodule`;
             stressConfig,
             compiledArduino,
           );
+          const chk = lesson && !lessonDone ? lesson.steps[lessonStep]?.check : undefined;
+          if (chk) watcher.sample({ components, wires }, chk, simTime);
         }
+        if (lesson && !lessonDone && activeSubpage === "circuit" && simTime > holdUntil) {
+          const chk = lesson.steps[lessonStep]?.check;
+          if (chk && watcher.ok({ components, wires }, chk)) lessonAdvance();
+        }
+        if (++frame % 20 === 0 && activeSubpage === "circuit") findings = diagnose(components, wires, customChips);
+        if (frame % 90 === 0 && activeSubpage === "circuit") storeCurrent();
         animPhase += 0.016 * simSpeed;
 
         const sampleValues: Record<string, number> = {};
@@ -1723,23 +1604,10 @@ endmodule`;
         probeHistory.push({ time: simTime, values: sampleValues });
         if (probeHistory.length > 160) probeHistory.shift();
 
-        if (showTutorialBar && !tutorialCompleted) {
-          const curStep = activeTutorial.steps[tutorialStepIdx];
-          if (curStep && curStep.check(components, wires)) {
-            if (tutorialStepIdx + 1 < activeTutorial.steps.length) {
-              tutorialStepIdx += 1;
-            } else {
-              tutorialCompleted = true;
-            }
-          }
-        }
-
         components = [...components];
         wires = [...wires];
       }
       renderOscilloscope();
-      render3DViewport();
-      renderStress3DViewport();
       rafId = requestAnimationFrame(tick);
     };
 
@@ -1758,6 +1626,7 @@ endmodule`;
         }
       }
       if (activeSubpage !== "circuit") return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "") && (document.activeElement as HTMLInputElement).type !== "range") return;
       if (e.key === "r" || e.key === "R") {
         if (selectedCompId) rotateComponent(selectedCompId);
       } else if (e.key === "Backspace" || e.key === "Delete") {
@@ -1766,6 +1635,9 @@ endmodule`;
         }
       } else if (e.key === "Escape") {
         wiringFrom = null;
+        showShortcuts = false;
+      } else if (e.key === "?") {
+        showShortcuts = !showShortcuts;
       } else if (e.key === " ") {
         if (
           document.activeElement?.tagName !== "INPUT" &&
@@ -1788,9 +1660,11 @@ endmodule`;
     cancelAnimationFrame(rafId);
   });
 
-  $: filteredCatalog = CATALOG.filter(
-    (item) => item.category === activeCategory,
-  );
+  $: filteredCatalog = kit ? [...kit.need, ...kit.extra].map((t) => CATALOG.find((c) => c.type === t)!).filter(Boolean) : CATALOG.filter((item) => {
+    const s = partSearch.trim().toLowerCase();
+    if (s) return `${item.label} ${item.tooltipTitle} ${item.type} ${item.tooltipPhysics}`.toLowerCase().includes(s);
+    return activeGroup === "All" || groupOf(item.type) === activeGroup;
+  });
   $: activeFpgaComp = components.find((c) => c.type === "FPGA") ?? null;
   $: activeArduinoComp = components.find((c) => c.type === "ARDUINO") ?? null;
   $: blownCount = components.filter((c) => c.blown).length;
@@ -1807,7 +1681,7 @@ endmodule`;
     <div
       class="brand-pill"
       role="presentation"
-      on:click={() => (activeSubpage = "home")}
+      on:click={() => goTo("home")}
       on:mouseenter={(e) =>
         setHover(
           e,
@@ -1819,31 +1693,15 @@ endmodule`;
     >
       CircuitFab
     </div>
+    {#if import.meta.env.VITE_DEMO}<span class="demo-tag">Unofficial demo</span>{/if}
 
     {#if activeSubpage !== "home"}
       <nav class="subpage-nav" aria-label="Primary navigation">
-        <button
-          class="subpage-btn"
-          class:active={activeSubpage === "circuit" && !showTutorialBar}
-          on:click={() => {
-            activeSubpage = "circuit";
-            showTutorialBar = false;
-          }}
-        >
-          Board
-        </button>
-
-        <button
-          class="subpage-btn"
-          class:active={activeSubpage === "circuit" && showTutorialBar}
-          on:click={() => {
-            startTutorial(TUTORIALS[0]);
-            activeSubpage = "circuit";
-          }}
-        >
-          Tutorial
-        </button>
-
+        <button class="subpage-btn" class:active={activeSubpage === "projects"} on:click={() => goTo("projects")}>Projects</button>
+        <button class="subpage-btn" class:active={activeSubpage === "circuit" && !!lesson} on:click={openTutorials}>Tutorials</button>
+        {#if current}
+          <button class="subpage-btn" class:active={activeSubpage === "circuit" && !lesson} on:click={() => (activeSubpage = "circuit")}>Board</button>
+        {/if}
         <button
           class="subpage-btn"
           class:active={activeSubpage === "labs" ||
@@ -1852,7 +1710,7 @@ endmodule`;
             activeSubpage === "stress" ||
             activeSubpage === "glossary" ||
             activeSubpage === "about"}
-          on:click={() => (activeSubpage = "labs")}
+          on:click={() => goTo("labs")}
         >
           Labs
           {#if blownCount > 0}
@@ -1860,17 +1718,23 @@ endmodule`;
           {/if}
         </button>
       </nav>
+      {#if current && activeSubpage === "circuit"}
+        <input class="proj-name" id="project-name" aria-label="Circuit name" maxlength="60" bind:value={current.name} on:keydown={(e) => e.key === "Enter" && e.currentTarget.blur()} on:blur={() => { if (current && !current.name.trim()) current.name = "Untitled circuit"; storeCurrent(); }} />
+        <span class="proj-tag">Project</span>
+      {:else if lesson && activeSubpage === "circuit"}
+        <b class="lesson-name">{numberOf(lesson.id)} {lesson.title}</b>
+      {/if}
     {/if}
   </div>
 
-  {#if activeSubpage !== "home"}
+  {#if activeSubpage !== "home" && activeSubpage !== "projects" && activeSubpage !== "accuracy" && activeSubpage !== "about"}
     <div class="banner-right">
-      <select
+      {#if !lesson}<select
         class="preset-select"
         value={activePresetId}
         on:change={(e) => {
-          activeSubpage = "circuit";
-          loadPresetById(e.currentTarget.value);
+          const pr = PRESETS.find((p) => p.id === e.currentTarget.value);
+          if (pr) openProject({ id: newId(), name: pr.label, components: pr.components, wires: pr.wires, customChips: [], updated: Date.now() });
         }}
         on:mouseenter={(e) =>
           setHover(
@@ -1885,7 +1749,7 @@ endmodule`;
         {#each PRESETS as preset}
           <option value={preset.id}>{preset.label}</option>
         {/each}
-      </select>
+      </select>{/if}
 
       {#if blownCount > 0}
         <button
@@ -2077,237 +1941,28 @@ endmodule`;
           </div>
         {/if}
       </div>
-      <input
-        bind:this={importFileInput}
-        type="file"
-        accept=".json,.circuitfab.json,.stl"
-        style="display:none"
-        on:change={handleImportFile}
-      />
     </div>
   {:else}
     <div class="banner-right">
-      <button class="subpage-btn" on:click={() => (activeSubpage = "about")}>
-        ABOUT
-      </button>
+      {#if activeSubpage === "home"}<button class="subpage-btn" on:click={openTutorials}>Tutorials</button>{/if}
+      <button class="subpage-btn" on:click={() => goTo("accuracy")}>Accuracy</button>
+      <button class="subpage-btn" on:click={() => goTo("about")}>About</button>
     </div>
   {/if}
 </header>
+<input bind:this={importFileInput} type="file" accept=".json,.circuitfab.json,.stl" style="display:none" on:change={handleImportFile} />
+
+{#if activeSubpage === "projects"}
+  <Projects {projects} {progress} saving={ok !== "no"} on:open={(e) => openProject(e.detail)} on:changed={(e) => { projects = e.detail; if (current && !projects.some((p) => p.id === current?.id)) current = null; }} on:tutorials={openTutorials} on:save={() => answer(true)} on:import={() => importFileInput?.click()} />
+{:else if activeSubpage === "accuracy"}
+  <Accuracy />
+{/if}
 
 <!-- =========================================================================
      SUBPAGE 1: CIRCUIT BUILDER (Desmos 2D Canvas + Interactive Tutorial Bar + Collapsed 3D Drawer)
      ========================================================================= -->
 {#if activeSubpage === "home"}
-  <main class="home-page">
-    <div class="home-center">
-      <!-- Visual schematic hero -->
-      <svg
-        class="home-hero-svg"
-        viewBox="0 0 320 110"
-        fill="none"
-        aria-hidden="true"
-      >
-        <rect
-          x="8"
-          y="8"
-          width="304"
-          height="94"
-          rx="12"
-          fill="#FFFFFF"
-          stroke="#D8DEE4"
-          stroke-width="1.5"
-        />
-        <!-- 5V Source -->
-        <circle
-          cx="58"
-          cy="55"
-          r="18"
-          fill="#FFD8BE"
-          stroke="#E5B290"
-          stroke-width="1.5"
-        />
-        <text
-          x="58"
-          y="59"
-          text-anchor="middle"
-          fill="#1F2328"
-          font-size="11"
-          font-weight="700"
-        >
-          5V
-        </text>
-        <!-- Wire to Resistor -->
-        <line
-          x1="76"
-          y1="55"
-          x2="112"
-          y2="55"
-          stroke="#2D70B3"
-          stroke-width="2.5"
-          stroke-linecap="round"
-        />
-        <!-- Resistor -->
-        <rect
-          x="112"
-          y="45"
-          width="46"
-          height="20"
-          rx="4"
-          fill="#F4F5F7"
-          stroke="#57606A"
-          stroke-width="1.5"
-        />
-        <line
-          x1="122"
-          y1="45"
-          x2="122"
-          y2="65"
-          stroke="#C74440"
-          stroke-width="2.5"
-        />
-        <line
-          x1="132"
-          y1="45"
-          x2="132"
-          y2="65"
-          stroke="#FA7E19"
-          stroke-width="2.5"
-        />
-        <line
-          x1="146"
-          y1="45"
-          x2="146"
-          y2="65"
-          stroke="#388C46"
-          stroke-width="2.5"
-        />
-        <!-- Wire to LED -->
-        <line
-          x1="158"
-          y1="55"
-          x2="196"
-          y2="55"
-          stroke="#2D70B3"
-          stroke-width="2.5"
-          stroke-linecap="round"
-        />
-        <!-- Glowing LED -->
-        <circle cx="216" cy="55" r="22" fill="#388C46" fill-opacity="0.14" />
-        <circle
-          cx="216"
-          cy="55"
-          r="14"
-          fill="#388C46"
-          stroke="#1F2328"
-          stroke-width="1.5"
-        />
-        <circle cx="212" cy="51" r="3.5" fill="#FFFFFF" fill-opacity="0.7" />
-        <!-- Ground -->
-        <line
-          x1="230"
-          y1="55"
-          x2="264"
-          y2="55"
-          stroke="#57606A"
-          stroke-width="2"
-        />
-        <line
-          x1="264"
-          y1="45"
-          x2="264"
-          y2="65"
-          stroke="#1F2328"
-          stroke-width="2"
-        />
-        <line
-          x1="270"
-          y1="49"
-          x2="270"
-          y2="61"
-          stroke="#1F2328"
-          stroke-width="2"
-        />
-        <line
-          x1="276"
-          y1="52"
-          x2="276"
-          y2="58"
-          stroke="#1F2328"
-          stroke-width="2"
-        />
-      </svg>
-
-      <h1 class="home-title">CircuitFab</h1>
-      <p class="home-subtitle">
-        Analog circuits, digital logic, and 3D PCBs in the browser.
-      </p>
-
-      <div class="home-cta-row">
-        <button
-          class="home-primary-btn"
-          on:click={() => {
-            loadPresetById("led-basic");
-            activeSubpage = "circuit";
-          }}
-        >
-          Start Building
-        </button>
-        <button
-          class="home-secondary-btn"
-          on:click={() => importFileInput?.click()}
-        >
-          Import Design
-        </button>
-        <button
-          class="home-tutorial-btn"
-          on:click={() => {
-            startTutorial(TUTORIALS[0]);
-            activeSubpage = "circuit";
-          }}
-        >
-          Guided Tutorial
-        </button>
-      </div>
-
-      <div class="home-quick-row" aria-label="Quick start circuits">
-        {#if hasSavedDesign}
-          <button
-            class="home-chip"
-            on:click={() => (activeSubpage = "circuit")}
-          >
-            Resume Saved ({components.length} parts)
-          </button>
-        {/if}
-        <button
-          class="home-chip"
-          on:click={() => {
-            loadPresetById("led-basic");
-            activeSubpage = "circuit";
-          }}
-        >
-          Simple LED
-        </button>
-        <button
-          class="home-chip"
-          on:click={() => {
-            loadPresetById("arduino-npn");
-            activeSubpage = "circuit";
-          }}
-        >
-          Arduino + NPN
-        </button>
-        <button
-          class="home-chip"
-          on:click={() => {
-            loadPresetById("timer-555");
-            activeSubpage = "circuit";
-          }}
-        >
-          555 Blinker
-        </button>
-      </div>
-    </div>
-  </main>
+  <Home back={ok === "yes"} on:projects={() => goTo("projects")} on:learn={openTutorials} on:accuracy={() => goTo("accuracy")} on:lesson={(e) => openLesson(e.detail)} />
 {/if}
 
 {#if activeSubpage === "labs"}
@@ -2328,7 +1983,6 @@ endmodule`;
           <button
             class="lab-launch-btn primary"
             on:click={() => {
-              showTutorialBar = false;
               activeSubpage = "circuit";
             }}
           >
@@ -2337,19 +1991,15 @@ endmodule`;
         </article>
 
         <article class="lab-card">
-          <h2>Guided Tutorial</h2>
+          <h2>Tutorials</h2>
           <p>
-            Five hands-on lessons: Ohm's law, NPN switches, FPGA adders, SR
-            latches, and Arduino pins.
+            The full course, from your first loop to a working computer.
           </p>
           <button
             class="lab-launch-btn"
-            on:click={() => {
-              startTutorial(TUTORIALS[0]);
-              activeSubpage = "circuit";
-            }}
+            on:click={openTutorials}
           >
-            Start Tutorial →
+            Open Tutorials →
           </button>
         </article>
 
@@ -2425,6 +2075,10 @@ endmodule`;
     {#if !sidebarCollapsed}
     <aside class="desmos-sidebar">
       <div class="sidebar-mode-bar">
+        {#if lesson}
+          <button class="sidebar-mode-btn" class:active={sidebarTab === "lessons"} on:click={() => (sidebarTab = "lessons")}>Lessons</button>
+          <button class="sidebar-mode-btn" class:active={sidebarTab !== "lessons"} on:click={() => (sidebarTab = "parts")}>Parts</button>
+        {:else}
         <button
           class="sidebar-mode-btn"
           class:active={sidebarTab === "parts"}
@@ -2439,6 +2093,7 @@ endmodule`;
         >
           Board ({components.length})
         </button>
+        {/if}
         <button
           class="sidebar-collapse-btn"
           title="Hide sidebar"
@@ -2449,38 +2104,29 @@ endmodule`;
         </button>
       </div>
 
-      {#if sidebarTab === "parts"}
-      <div class="cat-bar">
-        <button
-          class:active={activeCategory === "analog"}
-          on:click={() => (activeCategory = "analog")}
-        >
-          Analog
-        </button>
-        <button
-          class:active={activeCategory === "digital"}
-          on:click={() => (activeCategory = "digital")}
-        >
-          Digital
-        </button>
-        <button
-          class:active={activeCategory === "chips"}
-          on:click={() => (activeCategory = "chips")}
-        >
-          Chips
-        </button>
+      {#if lesson && sidebarTab === "lessons"}
+        <LessonList current={lesson.id} done={progress.done} on:pick={(e) => openLesson(e.detail)} />
+      {:else if sidebarTab === "parts"}
+      {#if !kit}
+      <input class="part-search" id="part-search" type="search" placeholder={`Search ${CATALOG.length} parts`} aria-label="Search parts" bind:value={partSearch} />
+      <div class="group-bar">
+        {#each ["All", ...GROUPS] as g}<button class:active={!partSearch && activeGroup === g} on:click={() => { activeGroup = g; partSearch = ""; }}>{g}</button>{/each}
       </div>
 
+      {/if}
       <!-- Component Palette: Click OR Drag onto Canvas -->
       <div class="palette-grid">
-        {#each filteredCatalog as item}
+        {#each filteredCatalog as item, i}
+          {#if kit && i === 0}<h3 class="kit-head">For this lesson</h3>{/if}
+          {#if kit && i === kit.need.length}<h3 class="kit-head">To experiment with</h3>{/if}
           <button
             class="palette-tile"
+            class:wanted={wanted.includes(item.type)}
             draggable="true"
             on:dragstart={(e) => {
               e.dataTransfer?.setData("text/plain", item.type);
             }}
-            on:click={() => addComponent(item.type)}
+            on:click={() => { addComponent(item.type); if (window.innerWidth <= 820) { sidebarCollapsed = true; clearHover(); fitView(); } }}
             on:mouseenter={(e) =>
               setHover(
                 e,
@@ -2490,9 +2136,13 @@ endmodule`;
             on:mousemove={moveHover}
             on:mouseleave={clearHover}
           >
+            {#if EXTRA[item.type]}
+              {@const e = extentOf(item.pins)}
+              <svg width="72" height="42" viewBox={`${e.l} ${e.t} ${e.r - e.l} ${e.b - e.t + (EXTRA[item.type].draw ? 0 : 18)}`} class="tile-drawing">{@html extraSvg(item.type, null)}</svg>
+            {:else}
             <svg
-              width="56"
-              height="32"
+              width="72"
+              height="42"
               viewBox="-28 -16 56 32"
               class="tile-drawing"
             >
@@ -3060,11 +2710,12 @@ endmodule`;
                 <rect x="-6" y="-5" width="12" height="10" fill="#F59E0B" />
               {/if}
             </svg>
+            {/if}
             <span class="tile-label">{item.label}</span>
           </button>
         {/each}
 
-        {#if activeCategory === "chips"}
+        {#if activeGroup === "Chips" && !partSearch}
           {#each customChips as chip}
             <button
               class="palette-tile custom-tile"
@@ -3130,6 +2781,7 @@ endmodule`;
             </button>
           {/each}
         {/if}
+        {#if !kit && filteredCatalog.length === 0}<p class="no-parts">No part matches “{partSearch}”.</p>{/if}
       </div>
       {:else}
       <!-- BOARD INSPECTOR LIST -->
@@ -3345,95 +2997,8 @@ endmodule`;
             }
           }}
         >
-          <!-- Interactive Guided Tutorial Dock (Stays on the live canvas, with 1-click Auto-Step!) -->
-          {#if showTutorialBar}
-            {@const curStep = activeTutorial.steps[tutorialStepIdx]}
-            <div class="tutorial-dock">
-              <div class="tut-dock-top">
-                <div class="tut-lesson-tabs">
-                  {#each TUTORIALS as tut}
-                    <button
-                      class="lesson-tab"
-                      class:active={activeTutorial.id === tut.id}
-                      on:click={() => startTutorial(tut)}
-                    >
-                      {tut.label}
-                    </button>
-                  {/each}
-                </div>
-                <button
-                  class="icon-action"
-                  on:click={() => (showTutorialBar = false)}
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div class="tut-dock-body">
-                <div class="tut-step-col">
-                  <div class="tut-concept-line">
-                    <span class="tut-concept-tag">CONCEPT</span>
-                    <span>{activeTutorial.tooltip}</span>
-                  </div>
-                  <div class="tut-step-text">
-                    <div class="step-dots">
-                      {#each activeTutorial.steps as _s, idx}
-                        <span
-                          class="step-dot"
-                          class:done={tutorialCompleted ||
-                            idx < tutorialStepIdx}
-                          class:current={!tutorialCompleted &&
-                            idx === tutorialStepIdx}
-                        ></span>
-                      {/each}
-                    </div>
-                    <strong>
-                      {tutorialCompleted ? "LESSON COMPLETE" : curStep?.badge}
-                    </strong>
-                    <span>
-                      {tutorialCompleted
-                        ? "Lesson complete. Continue to the next lesson or edit the circuit."
-                        : curStep?.instruction}
-                    </span>
-                  </div>
-                </div>
-
-                <div class="tut-actions">
-                  <button
-                    class="tut-reset-btn"
-                    on:click={() => startTutorial(activeTutorial)}
-                  >
-                    RESET
-                  </button>
-                  {#if !tutorialCompleted}
-                    <button
-                      class="auto-step-btn"
-                      on:click={doCurrentTutorialStep}
-                    >
-                      Do it for me
-                    </button>
-                  {:else}
-                    <button
-                      class="auto-step-btn"
-                      on:click={() => {
-                        const curIdx = TUTORIALS.findIndex(
-                          (t) => t.id === activeTutorial.id,
-                        );
-                        const nextTut =
-                          TUTORIALS[(curIdx + 1) % TUTORIALS.length];
-                        startTutorial(nextTut);
-                      }}
-                    >
-                      Next lesson →
-                    </button>
-                  {/if}
-                </div>
-              </div>
-            </div>
-          {/if}
-
           <!-- Minimal 2-Corner Floating Canvas Toolbar -->
-          <div class="canvas-top-bar" class:shifted-down={showTutorialBar}>
+          <div class="canvas-top-bar">
             <div class="canvas-top-pills">
               <div class="seg-group" role="group" aria-label="View style">
                 <button
@@ -3458,7 +3023,6 @@ endmodule`;
                   title="Show internal silicon die cutaway inside chips & transistors"
                   on:click={() => {
                     chipXray = !chipXray;
-                    if (show3DDrawer) render3DViewport();
                     showToast(
                       chipXray
                         ? "X-Ray on: showing internal silicon dies"
@@ -3474,7 +3038,7 @@ endmodule`;
             {#if !show3DDrawer}
               <button
                 class="open-3d-tab"
-                on:click={() => (show3DDrawer = true)}
+                on:click={() => { show3DDrawer = true; fitView(); }}
               >
                 3D Board
               </button>
@@ -3486,7 +3050,7 @@ endmodule`;
             <div class="selected-dock">
               <span class="sel-title">{selectedComp.label}</span>
               {#if selCat.maxVal > selCat.minVal && selectedComp.type !== "SW" && selectedComp.type !== "LOGIC_IN" && selectedComp.type !== "SEG7"}
-                <span class="sel-val">{formatElec(selectedComp.value, selCat.shortUnit)}</span>
+                <span class="sel-val">{formatSI(selectedComp.value, selCat.shortUnit || " ")}</span>
                 <input
                   class="sel-slider"
                   type="range"
@@ -3497,10 +3061,19 @@ endmodule`;
                   on:input={(e) => {
                     const raw = parseFloat(e.currentTarget.value);
                     selectedComp.value = fromSliderVal(raw, selCat);
+                    if (selectedComp.blown) {
+                      selectedComp.blown = false;
+                      selectedComp.failureReason = undefined;
+                      stressConfig.repairGraceUntil = simTime + 0.05;
+                    }
                     components = [...components];
                   }}
                   aria-label="Component value"
                 />
+              {/if}
+              {#if selCat.param2Label && selectedComp.param2 !== undefined}
+                <span class="sel-val">{selCat.param2Label === "WIPER" ? "Turn" : selCat.param2Label === "DUTY" ? "Duty" : "Hz"} {selectedComp.param2}</span>
+                <input class="sel-slider" type="range" min={selCat.minParam2} max={selCat.maxParam2} step={selCat.stepParam2} bind:value={selectedComp.param2} on:input={() => (components = [...components])} aria-label="Second setting" />
               {/if}
               {#if selectedComp.blown}
                 <button
@@ -3522,7 +3095,7 @@ endmodule`;
               >
                 Rotate
               </button>
-              {#if selectedComp.type === "LED" || selectedComp.type === "DIODE" || selectedComp.type === "ZENER" || selectedComp.type === "VDC" || selectedComp.type === "BUZZER"}
+              {#if selectedComp.type === "LED" || selectedComp.type === "DIODE" || selectedComp.type === "ZENER" || selectedComp.type === "VDC" || selectedComp.type === "BUZZER" || EXTRA[selectedComp.type]?.item.pins.some((p) => p.id === "K" || p.id === "POS")}
                 <button
                   class="sel-btn"
                   on:click={() => flipPolarity(selectedComp.id)}
@@ -3589,13 +3162,14 @@ endmodule`;
               />
 
               {#each wires as w (w.id)}
-                {@const pts = getWirePoints(w)}
+                {@const pts = routes.get(w.id)}
                 {#if pts}
                   {@const dots = getElectronDots(pts, w.current, animPhase)}
+                  {@const d = pathD(pts, GRID)}
                   <!-- svelte-ignore a11y-click-events-have-key-events -->
                   <!-- svelte-ignore a11y-no-static-element-interactions -->
                   <path
-                    d={pts.pathD}
+                    {d}
                     stroke="transparent"
                     stroke-width="14"
                     fill="none"
@@ -3612,7 +3186,7 @@ endmodule`;
                     on:mouseleave={clearHover}
                   />
                   <path
-                    d={pts.pathD}
+                    {d}
                     stroke={wireColor(w.voltage)}
                     stroke-width="2.6"
                     stroke-linejoin="round"
@@ -3661,45 +3235,7 @@ endmodule`;
                 {/if}
               {/if}
 
-              <!-- Tutorial Spotlight Target Rings & Guide Arrow -->
-              {#if showTutorialBar && !tutorialCompleted}
-                {@const curStep = activeTutorial.steps[tutorialStepIdx]}
-                {@const hl = curStep ? getTutorialHighlight(curStep) : null}
-                {#if hl}
-                  <circle
-                    cx={hl.x1}
-                    cy={hl.y1}
-                    r="20"
-                    fill="rgba(56, 140, 70, 0.14)"
-                    stroke="#388C46"
-                    stroke-width="3"
-                    stroke-dasharray="5 3"
-                    pointer-events="none"
-                  />
-                  {#if hl.x2 !== undefined && hl.y2 !== undefined}
-                    <line
-                      x1={hl.x1}
-                      y1={hl.y1}
-                      x2={hl.x2}
-                      y2={hl.y2}
-                      stroke="#388C46"
-                      stroke-width="3"
-                      stroke-dasharray="6 4"
-                      pointer-events="none"
-                    />
-                    <circle
-                      cx={hl.x2}
-                      cy={hl.y2}
-                      r="20"
-                      fill="rgba(250, 126, 25, 0.15)"
-                      stroke="#FA7E19"
-                      stroke-width="3"
-                      stroke-dasharray="5 3"
-                      pointer-events="none"
-                    />
-                  {/if}
-                {/if}
-              {/if}
+              {#each hintRings as h}<circle cx={h.x} cy={h.y} r={h.r} class="hint-ring" pointer-events="none" />{/each}
 
               {#each components as comp (comp.id)}
                 {@const cat = getCatalogItem(comp.type)}
@@ -3707,6 +3243,7 @@ endmodule`;
                 {@const cx = comp.x * GRID}
                 {@const cy = comp.y * GRID}
                 {@const isSelected = selectedCompId === comp.id}
+                {@const beside = standsUp(comp, pins)}
                 {@const isReverseBiasedLed =
                   comp.type === "LED" &&
                   (comp.pinVoltages.A ?? 0) - (comp.pinVoltages.K ?? 0) < -0.4}
@@ -3742,7 +3279,12 @@ endmodule`;
                   {/if}
 
                   <g transform={`rotate(${comp.rotation})`}>
-                    {#if isSelected}
+                    {#if EXTRA[comp.type]}
+                      {@const ex = extentOf(pins)}
+                      {#if isSelected}<rect x={ex.l - 6} y={ex.t - 6} width={ex.r - ex.l + 12} height={ex.b - ex.t + 12} fill="none" stroke={comp.color} stroke-width="2" stroke-dasharray="5 4" rx="8" />{/if}
+                      <rect x={ex.l + 8} y={ex.t + 4} width={ex.r - ex.l - 16} height={ex.b - ex.t - 8} fill="transparent" />
+                      {@html extraSvg(comp.type, comp)}
+                    {:else if isSelected}
                       <rect
                         x={comp.type === "ARDUINO"
                           ? -105
@@ -5345,15 +4887,17 @@ endmodule`;
                   </g>
 
                   <text
-                    x="0"
-                    y={comp.type === "ARDUINO" ||
+                    x={beside ? (EXTRA[comp.type] ? Math.max(8, comp.rotation % 180 === 0 ? extentOf(pins).r : Math.max(-extentOf(pins).t, extentOf(pins).b)) + 8 : 30) : 0}
+                    y={beside ? 5 : EXTRA[comp.type]
+                      ? (comp.rotation % 180 === 0 ? extentOf(pins).t : extentOf(pins).l) - 8
+                      : comp.type === "ARDUINO" ||
                     comp.type === "FPGA" ||
                     comp.type === "SEG7"
                       ? -76
                       : comp.type === "IC555" || comp.type === "CUSTOM_IC"
                         ? -70
                         : -38}
-                    text-anchor="middle"
+                    text-anchor={beside ? "start" : "middle"}
                     font-size="15.5"
                     font-weight="700"
                     fill={comp.blown
@@ -5372,14 +4916,18 @@ endmodule`;
                         : isReverseBiasedLed
                           ? `${comp.label} (+/− REVERSED)`
                           : comp.label}
-                    {#if !comp.blown && !comp.failureReason && !isReverseBiasedLed && (comp.type === "R" || comp.type === "POT" || comp.type === "FUSE" || comp.type === "ZENER" || comp.type === "C" || comp.type === "L" || comp.type === "VDC")}
+                    {#if !comp.blown && !comp.failureReason && !isReverseBiasedLed && (comp.type === "R" || comp.type === "POT" || comp.type === "FUSE" || comp.type === "ZENER" || comp.type === "C" || comp.type === "L" || comp.type === "VDC" || (EXTRA[comp.type] && cat.maxVal > cat.minVal && !/^LED_|^DIP4$|^AA$/.test(comp.type)))}
                       ({formatSI(comp.value, cat.shortUnit)})
                     {/if}
+                    {#if EXTRA[comp.type]?.read && !comp.blown}· {EXTRA[comp.type].read?.(comp)}{/if}
                   </text>
                 </g>
               {/each}
             </g>
           </svg>
+
+          {#if components.length === 0}<div class="empty-board"><b>Your board is empty</b><p>Pick a battery, a resistor and an LED from the left. Then drag from one white circle to another to wire them.</p></div>{/if}
+          {#if components.length > 0 && !showScope && !repairReport}<Doctor {findings} on:fix={(e) => applyFix(e.detail)} on:show={(e) => showPart(e.detail)} />{/if}
 
           <!-- Bottom-Left Zoom + View Popover -->
           <div class="bottom-left-dock">
@@ -5389,8 +4937,7 @@ endmodule`;
               </button>
               <button
                 on:click={() => {
-                  zoom = 0.96;
-                  pan = { x: 40, y: 20 };
+                  fitView();
                 }}
               >
                 {Math.round(zoom * 100)}%
@@ -5486,71 +5033,18 @@ endmodule`;
 
       <!-- COLLAPSIBLE 3D PCB DRAWER -->
       {#if show3DDrawer}
-        <!-- svelte-ignore a11y-no-static-element-interactions -->
-        <div
-          class="pane-3d"
-          on:pointerdown={on3DPointerDown}
-          on:pointermove={on3DPointerMove}
-          on:pointerup={on3DPointerUp}
-          on:wheel={on3DWheel}
-          on:contextmenu|preventDefault
-          on:mouseenter={(e) =>
-            setHover(
-              e,
-              "3D Board",
-              "Drag to rotate, Shift+Drag to pan, Scroll to zoom.",
-            )}
-          on:mousemove={moveHover}
-          on:mouseleave={clearHover}
-        >
-          <canvas bind:this={canvas3dEl} class="canvas-3d"></canvas>
-
+        <div class="pane-3d">
+          {#key current?.id}
+            <Board3DView bind:this={view3d} {components} {wires} chips={customChips} selected={selectedCompId} flow={showElectrons && running} on:pick={(e) => { inspected3DCompId = e.detail; if (e.detail) selectedCompId = e.detail; }} />
+          {/key}
           <div class="controls-3d">
-            <button on:click|stopPropagation={() => (cam3D.yaw -= 0.3)}>
-              ⟲
-            </button>
-            <button
-              on:click|stopPropagation={() => {
-                cam3D = {
-                  yaw: -0.55,
-                  pitch: 0.82,
-                  zoom: 0.92,
-                  panX: 0,
-                  panY: 10,
-                  xray: chipXray,
-                };
-              }}
-            >
-              RESET
-            </button>
-            <button on:click|stopPropagation={() => (cam3D.yaw += 0.3)}>
-              ⟳
-            </button>
-            <button on:click|stopPropagation={() => (full3D = !full3D)}>
-              {full3D ? "SPLIT" : "FULL"}
-            </button>
-            <button
-              on:click|stopPropagation={() => {
-                downloadTextFile(
-                  "circuitfab_pcb.stl",
-                  exportPcbStl(components, GRID),
-                );
-                showToast("Downloaded 3D PCB (.stl)");
-              }}
-              title="Download 3D PCB as .stl"
-            >
-              ⬇ STL
-            </button>
-            <button
-              class="close-3d-btn"
-              on:click|stopPropagation={() => {
-                show3DDrawer = false;
-                full3D = false;
-              }}
-            >
-              ▶ HIDE 3D
-            </button>
+            <button on:click={() => view3d?.reset()}>Reset view</button>
+            <button on:click={() => view3d?.top()}>From above</button>
+            <button on:click={() => { full3D = !full3D; if (!full3D) fitView(); }}>{full3D ? "Split view" : "Full screen"}</button>
+            <button title="Download the board as an STL file" on:click={() => { downloadTextFile("circuitfab_pcb.stl", exportPcbStl(components, GRID)); showToast("Downloaded 3D board (.stl)"); }}>Download STL</button>
+            <button class="close-3d-btn" on:click={() => { show3DDrawer = false; full3D = false; fitView(); }}>Close 3D</button>
           </div>
+          <p class="hint-3d">Drag to turn. Scroll to zoom. Right-drag to move. Click a part to inspect it.</p>
 
           {#if inspected3DCompId}
             {@const c3d = components.find((c) => c.id === inspected3DCompId)}
@@ -5558,7 +5052,7 @@ endmodule`;
               {@const cat3d = getCatalogItem(c3d.type)}
               <div class="inspector-3d" on:pointerdown|stopPropagation>
                 <div class="insp-top">
-                  <strong>{c3d.label} — {cat3d.tooltipTitle}</strong>
+                  <strong>{c3d.label} · {cat3d.tooltipTitle}</strong>
                   <button
                     class="icon-action"
                     on:click={() => (inspected3DCompId = null)}
@@ -5619,6 +5113,7 @@ endmodule`;
         </div>
       {/if}
     </section>
+    {#if lesson && !full3D}<LessonPanel {lesson} step={lessonStep} done={lessonDone} finished={progress.done} bind:hint={hintOn} on:doit={lessonDoIt} on:next={lessonAdvance} on:reset={() => lesson && beginLesson(lesson)} on:keep={keepBoard} on:close={() => { goTo("projects"); lesson = null; }} on:lesson={(e) => openLesson(e.detail)} />{/if}
   </main>
 
   <!-- =========================================================================
@@ -6441,16 +5936,8 @@ endmodule`;
       </div>
 
       <!-- LIVE 3D STRESS CHAMBER VIEWPORT -->
-      <!-- svelte-ignore a11y-no-static-element-interactions -->
-      <div
-        class="stress-3d-box"
-        on:pointerdown={on3DPointerDown}
-        on:pointermove={on3DPointerMove}
-        on:pointerup={on3DPointerUp}
-        on:wheel={on3DWheel}
-        on:contextmenu|preventDefault
-      >
-        <canvas bind:this={stress3dEl} class="canvas-3d"></canvas>
+      <div class="stress-3d-box">
+        <Board3DView {components} {wires} chips={customChips} selected={selectedCompId} flow={running} on:pick={(e) => { if (e.detail) selectedCompId = e.detail; }} />
       </div>
 
       <div class="profile-row">
@@ -6763,16 +6250,8 @@ endmodule`;
   <main class="about-page">
     <section class="about-card">
       <h1>About CircuitFab</h1>
-      <p>
-        CircuitFab is a browser-based circuit simulator combining analog nodal
-        analysis, digital logic, simulated Arduino/Verilog code, and a 3D PCB
-        viewer on a single canvas.
-      </p>
-      <p>
-        Start with the <strong>Simple LED</strong> preset on the Home screen, or
-        run the <strong>Guided Tutorial</strong> to walk through Ohm's law, transistors,
-        FPGA lookup tables, and memory latches.
-      </p>
+      <p>CircuitFab is an electronics lab and course that runs in your browser. Build a circuit, watch the current move, and get a plain explanation when something goes wrong.</p>
+      <p>It is built on the open source <a href="https://github.com/Sankalp-coder-dev/CircuitsFab" target="_blank" rel="noreferrer">CircuitFab by Sankalp</a>, used under the MIT license. This version adds the course, the project gallery, the circuit check, the 3D view and about 100 more parts.</p>
       <div class="formula-grid">
         <div class="formula-box">
           <div class="formula-title">Ohm's Law</div>
@@ -6788,9 +6267,9 @@ endmodule`;
       <div class="about-actions">
         <button
           class="action-pill fpga-pill"
-          on:click={() => (activeSubpage = "circuit")}
+          on:click={() => goTo("projects")}
         >
-          START BUILDING
+          Start building
         </button>
         <button
           class="action-pill ic-pill"
@@ -6949,7 +6428,48 @@ endmodule`;
   </div>
 {/if}
 
+{#if showShortcuts}
+  <div class="shortcuts-shade" role="presentation" on:click|self={() => (showShortcuts = false)}>
+    <div class="shortcuts-card" role="dialog" aria-label="Keyboard shortcuts">
+      <div class="shortcuts-head">
+        <strong>Keyboard shortcuts</strong>
+        <button class="icon-action" aria-label="Close shortcuts" on:click={() => (showShortcuts = false)}>✕</button>
+      </div>
+      <div class="shortcuts-grid">
+        <kbd>Space</kbd><span>Pause or resume simulation</span>
+        <kbd>R</kbd><span>Rotate selected part 90°</span>
+        <kbd>Del / Backspace</kbd><span>Delete selected part</span>
+        <kbd>Ctrl / Cmd + Z</kbd><span>Undo last edit</span>
+        <kbd>Ctrl / Cmd + Shift + Z</kbd><span>Redo edit</span>
+        <kbd>Esc</kbd><span>Cancel wire or close panel</span>
+        <kbd>?</kbd><span>Toggle this shortcut list</span>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if asking}<Consent on:answer={(e) => answer(e.detail)} />{/if}
+
 <style>
+  .hint-3d { position: absolute; left: 14px; bottom: 12px; margin: 0; font-size: 13px; color: #fff; background: rgba(23, 25, 28, 0.72); padding: 5px 10px; border-radius: 6px; pointer-events: none; }
+  .demo-tag { font-size: 13px; padding: 3px 9px; border-radius: 6px; background: #ffc929; white-space: nowrap; }
+  .proj-name { font-size: 15px; font-weight: 600; padding: 5px 8px; width: 190px; border: 1px solid transparent; background: transparent; cursor: text; margin-left: 6px; }
+  .proj-name:hover, .proj-name:focus { border-color: #9ca3af; background: #fff; }
+  .proj-tag { font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 6px; background: #17191c; color: #fff; }
+  .lesson-name { font-size: 16px; margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kit-head { grid-column: 1 / -1; font-size: 15px; font-weight: 600; margin: 6px 2px 0; }
+  .palette-tile.wanted { border-color: #2563eb; box-shadow: 0 0 0 3px #bfd3ff; }
+  .hint-ring { fill: rgba(37, 99, 235, 0.14); stroke: #2563eb; stroke-width: 3; animation: ring 1.1s ease-in-out infinite alternate; }
+  @keyframes ring { to { stroke-opacity: 0.25; } }
+  @media (prefers-reduced-motion: reduce) { .hint-ring { animation: none; } }
+  .part-search { margin: 8px 10px 4px; min-height: 40px; padding: 0 12px; font-size: 15px; font-weight: 400; cursor: text; border-color: #9ca3af; }
+  .group-bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 10px 8px; border-bottom: 1px solid var(--border); }
+  .group-bar button { border: 0; background: #f1f3f6; border-radius: 6px; padding: 5px 8px; font-size: 13px; }
+  .group-bar button.active { background: #17191c; color: #fff; }
+  .no-parts { grid-column: 1 / -1; padding: 16px 6px; font-size: 15px; }
+  .empty-board { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; width: min(380px, 80%); pointer-events: none; z-index: 2; }
+  .empty-board b { font-size: 22px; }
+  .empty-board p { font-size: 16px; line-height: 1.5; margin-top: 6px; }
   /* UNCLUTTERED PEACH BANNER */
   .peach-banner {
     height: 50px;
@@ -6974,45 +6494,35 @@ endmodule`;
   }
 
   .brand-pill {
-    font-size: 16px;
+    font-size: 18px;
     font-weight: 700;
-    padding: 4px 8px;
-    background-color: var(--bg-panel);
-    border: 1.5px solid var(--ink);
-    border-radius: 6px;
+    letter-spacing: -0.02em;
+    padding: 4px 10px 4px 6px;
     cursor: pointer;
     white-space: nowrap;
   }
 
   .subpage-btn {
-    padding: 5px 8px;
+    padding: 7px 11px;
     font-size: 14px;
-    font-weight: 700;
-    background-color: var(--bg-panel);
-    border: 1px solid var(--peach-border);
+    font-weight: 500;
+    background: transparent;
+    border: 0;
     border-radius: 6px;
     display: inline-flex;
     align-items: center;
     gap: 4px;
     white-space: nowrap;
   }
+  .subpage-btn:hover { background: #eef0f3; }
 
   .subpage-btn.active {
-    background-color: var(--ink);
-    color: #ffffff;
+    background-color: #e8eefc;
+    color: #1d4fd0;
     border-color: var(--ink);
   }
 
-  .tut-nav-btn {
-    border-color: var(--green);
-    color: var(--green);
-  }
 
-  .tut-nav-btn.active {
-    background-color: var(--green);
-    color: #ffffff;
-    border-color: var(--green);
-  }
 
   .alert-dot {
     background-color: var(--red);
@@ -7085,8 +6595,8 @@ endmodule`;
   /* DESMOS WORKSPACE */
   .workspace {
     display: flex;
-    width: 100vw;
-    height: calc(100vh - 54px);
+    width: 100%;
+    height: calc(100vh - 50px);
     overflow: hidden;
   }
 
@@ -7421,148 +6931,22 @@ endmodule`;
   }
 
   /* GUIDED TUTORIAL DOCK AT TOP OF CANVAS */
-  .tutorial-dock {
-    position: absolute;
-    top: 12px;
-    left: 14px;
-    right: 14px;
-    z-index: 25;
-    background-color: var(--bg-panel);
-    border: 1px solid var(--border);
-    border-left: 4px solid var(--green);
-    border-radius: 10px;
-    box-shadow: 0 4px 16px rgba(31, 35, 40, 0.06);
-    padding: 12px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
 
-  .tut-dock-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 8px;
-  }
 
-  .tut-lesson-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
 
-  .lesson-tab {
-    padding: 5px 11px;
-    font-size: 12px;
-    font-weight: 700;
-    border-radius: 6px;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    color: var(--ink-muted);
-    cursor: pointer;
-  }
 
-  .lesson-tab:hover {
-    border-color: var(--green);
-    color: var(--ink);
-  }
 
-  .lesson-tab.active {
-    background-color: var(--green);
-    color: #ffffff;
-    border-color: var(--green);
-  }
 
-  .tut-dock-body {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
 
-  .tut-step-col {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
 
-  .tut-concept-line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--ink-muted);
-  }
 
-  .tut-concept-tag {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: var(--bg-card);
-    color: var(--ink-muted);
-    border: 1px solid var(--border);
-  }
 
-  .tut-step-text {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    font-size: 14px;
-    line-height: 1.4;
-    color: var(--ink);
-  }
 
-  .tut-step-text strong {
-    color: var(--green);
-    white-space: nowrap;
-  }
 
-  .tut-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
 
-  .tut-reset-btn {
-    padding: 7px 12px;
-    font-size: 12px;
-    font-weight: 700;
-    background: var(--bg-card);
-    color: var(--ink-muted);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    cursor: pointer;
-  }
 
-  .tut-reset-btn:hover {
-    border-color: var(--ink);
-    color: var(--ink);
-  }
 
-  .auto-step-btn {
-    padding: 7px 14px;
-    font-size: 12px;
-    font-weight: 700;
-    background-color: var(--orange);
-    color: #ffffff;
-    border: none;
-    border-radius: 6px;
-    white-space: nowrap;
-    cursor: pointer;
-  }
 
-  .auto-step-btn:hover {
-    background-color: #d9640b;
-    color: #ffffff;
-  }
 
   .canvas-top-bar {
     position: absolute;
@@ -7727,7 +7111,7 @@ endmodule`;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
     padding: 16px;
-    width: 100vw;
+    width: 100%;
     height: calc(100vh - 54px);
     background-color: var(--bg-canvas);
     overflow-y: auto;
@@ -7879,25 +7263,9 @@ endmodule`;
     transition: width 0.15s ease;
   }
 
-  .step-dots {
-    display: flex;
-    gap: 6px;
-  }
 
-  .step-dot {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    background-color: var(--border);
-  }
 
-  .step-dot.current {
-    background-color: var(--orange);
-  }
 
-  .step-dot.done {
-    background-color: var(--green);
-  }
 
   .schematic-svg {
     width: 100%;
@@ -8274,7 +7642,7 @@ endmodule`;
   /* GLOSSARY SUBPAGE */
   .glossary-page {
     padding: 16px;
-    width: 100vw;
+    width: 100%;
     height: calc(100vh - 54px);
     background-color: var(--bg-canvas);
     overflow-y: auto;
@@ -8810,7 +8178,7 @@ endmodule`;
 
   .about-page {
     padding: 28px;
-    width: 100vw;
+    width: 100%;
     height: calc(100vh - 54px);
     background-color: var(--bg-canvas);
     overflow-y: auto;
@@ -8882,6 +8250,53 @@ endmodule`;
   .formula-note {
     font-size: 14px;
     color: var(--ink-muted);
+  }
+
+  .shortcuts-shade {
+    position: fixed;
+    inset: 0;
+    background: rgba(23, 25, 28, 0.45);
+    display: grid;
+    place-items: center;
+    z-index: 120;
+  }
+
+  .shortcuts-card {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    width: min(380px, calc(100vw - 32px));
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+  }
+
+  .shortcuts-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    font-size: 15px;
+  }
+
+  .shortcuts-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 14px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--ink-muted);
+  }
+
+  .shortcuts-grid kbd {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 3px 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
   }
 
   /* CRISP LIGHT INSPECTOR HOVER CARD */
@@ -9216,17 +8631,24 @@ endmodule`;
       height: calc(100vh - 50px);
     }
 
+    .sidebar-expand-tab {
+      top: 176px;
+      height: 44px;
+    }
+
     .desmos-sidebar {
-      width: 100%;
+      position: absolute;
+      inset: 50px 0 0;
+      width: auto;
       min-width: 0;
-      height: 42vh;
+      height: auto;
       border-right: none;
-      border-top: 1.5px solid var(--border);
+      z-index: 40;
     }
 
     .palette-grid {
-      grid-template-columns: repeat(4, 1fr);
-      max-height: 132px;
+      grid-template-columns: repeat(3, 1fr);
+      max-height: none;
       padding: 6px;
       gap: 5px;
     }

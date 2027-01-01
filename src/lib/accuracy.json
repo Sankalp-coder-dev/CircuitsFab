@@ -1,0 +1,72 @@
+[
+ {
+  "name": "Voltage divider, 1k and 2.2k on 5V",
+  "what": "Middle voltage",
+  "unit": "V",
+  "mine": 3.4375,
+  "ref": 3.4375
+ },
+ {
+  "name": "Unbalanced resistor bridge",
+  "what": "Voltage across the bridge",
+  "unit": "V",
+  "mine": 2.8215,
+  "ref": 2.8215
+ },
+ {
+  "name": "Red LED with 220Ω on 5V",
+  "what": "LED voltage",
+  "unit": "V",
+  "mine": 1.7989,
+  "ref": 1.799
+ },
+ {
+  "name": "Blue LED with 100Ω on 5V",
+  "what": "LED voltage",
+  "unit": "V",
+  "mine": 3.1087,
+  "ref": 3.1088
+ },
+ {
+  "name": "NPN switch turned fully on",
+  "what": "Collector voltage",
+  "unit": "V",
+  "mine": 0.0444,
+  "ref": 0.0546
+ },
+ {
+  "name": "NPN amplifier stage, gain region",
+  "what": "Collector voltage",
+  "unit": "V",
+  "mine": 2.9634,
+  "ref": 2.9773
+ },
+ {
+  "name": "Op-amp amplifier, gain of 4",
+  "what": "Output voltage",
+  "unit": "V",
+  "mine": 1.992,
+  "ref": 1.992
+ },
+ {
+  "name": "Capacitor charging, 1k and 100µF",
+  "what": "Voltage after 0.1 s",
+  "unit": "V",
+  "mine": 3.1549,
+  "ref": 3.1606
+ },
+ {
+  "name": "RLC ringing, 10Ω, 0.5H, 220µF",
+  "what": "Peak voltage",
+  "unit": "V",
+  "mine": 8.2694,
+  "ref": 8.5899
+ },
+ {
+  "name": "Half-wave rectifier, 1k and 100µF, 5V at 4 Hz",
+  "what": "Peak output",
+  "unit": "V",
+  "mine": 4.3445,
+  "ref": 4.3453
+ }
+]

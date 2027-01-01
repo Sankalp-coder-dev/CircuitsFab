@@ -1,4 +1,5 @@
 import { FPGA_PROFILES, getCatalogItem, getComponentPins } from './catalog.ts';
+import { EXTRA, type Prim } from './moreParts.ts';
 import type {
   CircuitComponent,
   CompiledArduinoProgram,
@@ -19,6 +20,8 @@ interface FlatElement {
   fpgaLutY0: number;
   fpgaLutY1: number;
   state: Record<string, number>;
+  region?: number;
+  owner?: CircuitComponent;
 }
 
 const DEFAULT_STRESS: StressConfig = {
@@ -120,9 +123,18 @@ export function stepCircuitPhysics(
   }
 
   const flatElements: FlatElement[] = [];
+  const extraPrims = new Map<string, Prim[]>();
 
   for (const comp of components) {
     if (!comp.state) comp.state = {};
+    const extra = EXTRA[comp.type];
+    if (extra?.prims) {
+      const ext = new Set(extra.item.pins.map((p) => p.id));
+      const list = extra.prims(comp, simTime * clkMult);
+      extraPrims.set(comp.id, list);
+      for (const pr of list)
+        for (const n of Object.values(pr.p)) if (n && n !== '0' && !ext.has(n)) registerKey(`${comp.id}__${n}`);
+    }
     if (comp.type === 'CUSTOM_IC' && comp.customChipId) {
       const chip = customChips.find((c) => c.id === comp.customChipId);
       if (chip) {
@@ -172,7 +184,7 @@ export function stepCircuitPhysics(
     }
   }
   if (gndRoots.size === 0) {
-    const firstSrc = components.find((c) => c.type === 'VDC' || c.type === 'VAC');
+    const firstSrc = components.find((c) => c.type === 'VDC' || c.type === 'VAC' || EXTRA[c.type]?.source);
     if (firstSrc) {
       const idx = keyToIndex.get(`${firstSrc.id}:NEG`);
       if (idx !== undefined) gndRoots.add(find(idx));
@@ -224,6 +236,29 @@ export function stepCircuitPhysics(
           state: comp.state!,
         });
       });
+    } else if (EXTRA[comp.type]) {
+      const extra = EXTRA[comp.type];
+      const ext = new Set(extra.item.pins.map((p) => p.id));
+      const base = {
+        parentCompId: comp.id,
+        switchClosed: true,
+        blown: Boolean(comp.blown),
+        fpgaLutY0: 0,
+        fpgaLutY1: 0,
+        state: comp.state!,
+        owner: comp,
+      };
+      (extraPrims.get(comp.id) ?? []).forEach((pr, idx) => {
+        const pinMap: Record<string, number> = {};
+        for (const [k, n = '0'] of Object.entries(pr.p))
+          pinMap[k] = n === '0' ? 0 : getNode(ext.has(n) ? `${comp.id}:${n}` : `${comp.id}__${n}`);
+        flatElements.push({ ...base, id: `${comp.id}_x${idx}`, type: pr.t, pins: pinMap, value: pr.v, param2: pr.v2 ?? 0 });
+      });
+      if (extra.logic) {
+        const pinMap: Record<string, number> = {};
+        for (const p of extra.item.pins) pinMap[p.id] = getNode(`${comp.id}:${p.id}`);
+        flatElements.push({ ...base, id: `${comp.id}_logic`, type: 'XLOGIC', pins: pinMap, value: comp.value, param2: 0 });
+      }
     } else {
       const pins = getComponentPins(comp, customChips);
       const pinMap: Record<string, number> = {};
@@ -258,6 +293,17 @@ export function stepCircuitPhysics(
       }
     }
   }
+  const internalNodes: { st: Record<string, number>; k: string; n: number }[] = [];
+  for (const comp of components) {
+    for (const pr of extraPrims.get(comp.id) ?? [])
+      for (const name of Object.values(pr.p)) {
+        if (!keyToIndex.has(`${comp.id}__${name}`)) continue;
+        const n = getNode(`${comp.id}__${name}`);
+        internalNodes.push({ st: comp.state!, k: `n_${name}`, n });
+        if (n > 0) V[n] = comp.state![`n_${name}`] ?? 0;
+      }
+  }
+  const bit = (n: number) => ((V[n] ?? 0) >= 2.2 ? 1 : 0);
 
   const stampG = (G: number[][], nA: number, nB: number, g: number) => {
     if (nA > 0) G[nA - 1][nA - 1] += g;
@@ -363,7 +409,7 @@ export function stepCircuitPhysics(
       : 0;
 
   // 16 Newton-Raphson iterations with SPICE-style damped step control for exact convergence
-  const MAX_ITER = 16;
+  const MAX_ITER = 40;
   for (let iter = 0; iter < MAX_ITER; iter++) {
     const G: number[][] = Array.from({ length: nodeCount }, () =>
       new Array(nodeCount).fill(0)
@@ -528,15 +574,17 @@ export function stepCircuitPhysics(
           stampG(G, nE, nC, 1 / 100000);
           break;
         }
+        case 'PMOS':
         case 'NMOS': {
+          const pol = el.type === 'PMOS' ? -1 : 1;
           const nG = el.pins.G;
           const nD = el.pins.D;
           const nS = el.pins.S;
           const vth = el.value || 1.5;
-          const Kp = 0.05;
+          const Kp = el.owner && el.param2 ? el.param2 : 0.05;
           const lambda = 0.02;
-          const vgs = (V[nG] ?? 0) - (V[nS] ?? 0);
-          const vds = (V[nD] ?? 0) - (V[nS] ?? 0);
+          const vgs = pol * ((V[nG] ?? 0) - (V[nS] ?? 0));
+          const vds = pol * ((V[nD] ?? 0) - (V[nS] ?? 0));
 
           let id = 0;
           let gm = 1e-9;
@@ -567,18 +615,73 @@ export function stepCircuitPhysics(
             if (nS > 0) G[nS - 1][nS - 1] += gm;
           }
           const ieq = id - gm * vgs - gds * vds;
-          stampI(rhs, nD, nS, ieq);
+          stampI(rhs, nD, nS, pol * ieq);
           break;
         }
-        case 'OPAMP': {
+        case 'OPAMP':
+        case 'OPA':
+        case 'OPL': {
+          // Linear inside the rails, clamped outside. The linear region is stamped as a true
+          // voltage-controlled source so negative feedback settles instead of bouncing.
           const nP = el.pins.INP;
           const nN = el.pins.INN;
           const nOut = el.pins.OUT;
           const gain = el.value || 1000;
-          const vDiff = (V[nP] ?? 0) - (V[nN] ?? 0);
-          const vTarget = Math.max(-12 * surge, Math.min(12 * surge, gain * vDiff));
+          const top = (el.type === 'OPAMP' ? 12 : el.param2) * surge;
+          const bot = el.type === 'OPA' ? 0 : -top;
+          const want = gain * ((V[nP] ?? 0) - (V[nN] ?? 0));
+          if (el.region === undefined) el.region = el.state[`${el.id}_rg`] ?? 0;
+          else if (iter > 0) {
+            const raw = want > top ? 1 : want < bot ? -1 : 0;
+            const next = el.region * raw < 0 ? 0 : raw; // pass through linear between rails
+            // only leave a rail toward the linear region, one move per iteration
+            el.region = iter > 24 && el.region !== next ? el.region : next;
+          }
           stampG(G, nP, nN, 1e-7);
-          stampVoltageSource(G, rhs, nOut, 0, vTarget, 1.0);
+          const g = 1;
+          if (nOut > 0) {
+            G[nOut - 1][nOut - 1] += g;
+            if (el.region === 0) {
+              if (nP > 0) G[nOut - 1][nP - 1] -= g * gain;
+              if (nN > 0) G[nOut - 1][nN - 1] += g * gain;
+            } else rhs[nOut - 1] += g * (el.region > 0 ? top : bot);
+          }
+          break;
+        }
+        case 'VSRC': {
+          stampVoltageSource(G, rhs, el.pins.P, el.pins.N, el.value, Math.max(0.002, el.param2));
+          break;
+        }
+        case 'ISRC': {
+          stampI(rhs, el.pins.A, el.pins.B, el.value);
+          break;
+        }
+        case 'DV': {
+          stampDiode(G, rhs, el.pins.A, el.pins.K, V, el.value);
+          break;
+        }
+        case 'VCVS': {
+          const g = 20;
+          const { P, N, CP, CN } = el.pins;
+          stampG(G, P, N, g);
+          const add = (r: number, c: number, x: number) => {
+            if (r > 0 && c > 0) G[r - 1][c - 1] += x;
+          };
+          add(P, CP, -g * el.value);
+          add(P, CN, g * el.value);
+          add(N, CP, g * el.value);
+          add(N, CN, -g * el.value);
+          stampI(rhs, N, P, g * el.param2);
+          break;
+        }
+        case 'XLOGIC': {
+          const lg = EXTRA[el.owner!.type].logic!;
+          const bits = lg.in.map((p) => bit(el.pins[p]));
+          for (const p of lg.in) stampG(G, el.pins[p], 0, 1e-7);
+          const out = lg.f(bits, el.state, el.owner!);
+          if (lg.oe && !lg.oe(bits)) {
+            for (const p of lg.out) stampG(G, el.pins[p], 0, 1e-8);
+          } else lg.out.forEach((p, i) => stampVoltageSource(G, rhs, el.pins[p], 0, (lg.analog ? out[i] : out[i] ? 5 : 0) * surge, 1.0));
           break;
         }
         case 'AND':
@@ -687,6 +790,7 @@ export function stepCircuitPhysics(
           stampVoltageSource(G, rhs, nVcc, nGnd, vccSupply, 0.1);
 
           const latchQ = el.state.ffQ ?? 1;
+          el.state.ffOut = latchQ; // what the output was driven to this step
           const vOutTarget = latchQ > 0.5 ? vccActual : 0.02;
           stampVoltageSource(G, rhs, nOut, nGnd, vOutTarget, 1.0);
 
@@ -767,8 +871,53 @@ export function stepCircuitPhysics(
     if (maxDiff < 1e-6 && iter >= 2) break;
   }
 
+  for (const it of internalNodes) it.st[it.k] = V[it.n] ?? 0;
+  const diodeCount = new Map<string, number>();
+  for (const el of flatElements) {
+    if (!el.owner) {
+      if (el.type === 'OPAMP') el.state[`${el.id}_rg`] = el.region ?? 0;
+      continue;
+    }
+    const st = el.state;
+    const d = (a: string, b: string) => (V[el.pins[a]] ?? 0) - (V[el.pins[b]] ?? 0);
+    const nth = (k: string) => {
+      const c = diodeCount.get(el.parentCompId + k) ?? 0;
+      diodeCount.set(el.parentCompId + k, c + 1);
+      return c ? k + c : k;
+    };
+    if (el.blown) {
+      if (el.type === 'DV') st[nth('iDV')] = 0;
+      continue;
+    }
+    if (el.type === 'DV') st[nth('iDV')] = evalDiodeCompanion(d('A', 'K'), el.value).id;
+    else if (el.type === 'VCVS') st.iVC = 20 * (el.value * d('CP', 'CN') + el.param2 - d('P', 'N'));
+    else if (el.type === 'OPA' || el.type === 'OPL') {
+      st[`${el.id}_rg`] = el.region ?? 0;
+      const top = el.param2 * surge;
+      const tgt = el.region ? (el.region > 0 ? top : el.type === 'OPA' ? 0 : -top) : el.value * d('INP', 'INN');
+      st.iOA = tgt - (V[el.pins.OUT] ?? 0);
+    } else if (el.type === 'NPN') {
+      const aF = el.value / (el.value + 1);
+      st[nth('iCE')] = aF * evalBjtJunction(d('B', 'E')).iJ - evalBjtJunction(d('B', 'C')).iJ + d('C', 'E') / 1e5;
+    } else if (el.type === 'NMOS' || el.type === 'PMOS') {
+      const pol = el.type === 'PMOS' ? -1 : 1;
+      const vov = pol * d('G', 'S') - el.value;
+      const vds = pol * d('D', 'S');
+      st.iDS = vov > 0 && vds > 0 ? (vds < vov ? el.param2 * (vov * vds - vds * vds * 0.5) : 0.5 * el.param2 * vov * vov) * (1 + 0.02 * vds) : 0;
+    }
+  }
+
   for (const el of flatElements) {
     if (el.blown) continue;
+    if (el.type === 'XLOGIC') {
+      const lg = EXTRA[el.owner!.type].logic!;
+      if (!lg.clock) continue;
+      const bits = lg.in.map((p) => bit(el.pins[p]));
+      const prev = lg.in.map((_, i) => el.state[`p${i}`] ?? bits[i]);
+      lg.clock(bits, prev, el.state, el.owner!);
+      bits.forEach((b, i) => (el.state[`p${i}`] = b));
+      continue;
+    }
     if (el.type === 'C') {
       const va = V[el.pins.A] ?? 0;
       const vb = V[el.pins.B] ?? 0;
@@ -776,6 +925,7 @@ export function stepCircuitPhysics(
       const vPrev = el.state[`${el.id}_vPrev`] ?? 0;
       el.state[`${el.id}_iNow`] = (Math.max(1e-12, el.value) / dt) * (vNow - vPrev);
       el.state[`${el.id}_vPrev`] = vNow;
+      if (el.owner) el.state.iC = el.state[`${el.id}_iNow`];
     } else if (el.type === 'L') {
       const va = V[el.pins.A] ?? 0;
       const vb = V[el.pins.B] ?? 0;
@@ -783,6 +933,7 @@ export function stepCircuitPhysics(
       const iPrev = el.state[`${el.id}_iPrev`] ?? 0;
       const iNow = iPrev + (dt / Math.max(1e-6, el.value)) * vNow;
       el.state[`${el.id}_iPrev`] = iNow;
+      if (el.owner) el.state.iL = iNow;
       el.state[`${el.id}_iNow`] = iNow;
     } else if (el.type === 'IC555') {
       const vVcc = Math.max(3, (V[el.pins.VCC] ?? el.value) - (V[el.pins.GND] ?? 0));
@@ -966,11 +1117,19 @@ export function stepCircuitPhysics(
       }
       case 'IC555': {
         vDrop = comp.pinVoltages.OUT ?? 0;
-        const outTarget = (comp.state?.ffQ ?? 1) > 0.5 ? (comp.value || 5) * surge : 0.02;
+        const outTarget = (comp.state?.ffOut ?? 1) > 0.5 ? (comp.value || 5) * surge : 0.02;
         current = (outTarget - vDrop) / 1.0;
         break;
       }
       default: {
+        const extra = EXTRA[comp.type];
+        if (extra) {
+          extra.post?.(comp, dt);
+          const m = extra.measure?.(comp.pinVoltages, comp);
+          vDrop = m?.v ?? 0;
+          current = m?.i ?? 0;
+          break;
+        }
         const vals = Object.values(comp.pinVoltages);
         vDrop = vals.length >= 2 ? vals[0] - vals[vals.length - 1] : vals[0] ?? 0;
         current = vDrop * 0.002;
@@ -979,6 +1138,9 @@ export function stepCircuitPhysics(
 
     comp.branchCurrent = Number.isFinite(current) ? (Math.abs(current) < 1e-12 ? 0 : current) : 0;
     comp.power = Number.isFinite(vDrop) && Number.isFinite(current) ? Math.abs(vDrop * current) : 0;
+    // Capacitors and inductors hand their energy back. Only their small internal resistance makes heat.
+    const esr = { C: 0.2, CERCAP: 0.05, SUPERCAP: 1, L: 0.5 }[comp.type as string];
+    if (esr !== undefined) comp.power = current * current * esr;
     for (const pk of Object.keys(comp.pinVoltages)) {
       const pv = comp.pinVoltages[pk];
       if (!Number.isFinite(pv) || Math.abs(pv) < 1e-4) {
@@ -988,7 +1150,7 @@ export function stepCircuitPhysics(
 
     // Thermal & Datasheet Stress Evaluation
     const cat = getCatalogItem(comp.type);
-    const rThetaJA = comp.type === 'LED' ? 300 : comp.type === 'R' ? 220 : 160;
+    const rThetaJA = EXTRA[comp.type] ? (EXTRA[comp.type].theta ?? 100) : comp.type === 'LED' ? 300 : comp.type === 'R' ? 220 : 160;
     const targetTemp = isSandbox ? 25 : stress.ambientTempC + comp.power * rThetaJA;
     comp.tempC = isSandbox
       ? 25
@@ -1006,7 +1168,7 @@ export function stepCircuitPhysics(
     const iRatio = maxCurr && maxCurr > 0 ? Math.abs(current) / maxCurr : 0;
     const vRatio = cat.maxVoltageV > 0 ? Math.abs(vDrop) / cat.maxVoltageV : 0;
     const tRatio = comp.tempC > 125 ? (comp.tempC - 25) / 110 : 0;
-    comp.stressRatio = isSandbox ? 0 : Math.max(pRatio, iRatio, vRatio, tRatio);
+    comp.stressRatio = isSandbox || EXTRA[comp.type]?.source ? 0 : Math.max(pRatio, iRatio, vRatio, tRatio);
 
     const inRepairGrace =
       stress.repairGraceUntil !== undefined && simTime < stress.repairGraceUntil;
@@ -1019,7 +1181,8 @@ export function stepCircuitPhysics(
       comp.stressRatio > blowThreshold &&
       comp.type !== 'GND' &&
       comp.type !== 'VDC' &&
-      comp.type !== 'VAC'
+      comp.type !== 'VAC' &&
+      !EXTRA[comp.type]?.source
     ) {
       comp.blown = true;
       if (iRatio >= pRatio && iRatio >= vRatio && maxCurr) {

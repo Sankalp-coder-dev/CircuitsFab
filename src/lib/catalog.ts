@@ -1,3 +1,4 @@
+import { EXTRA_ITEMS } from './moreParts.ts';
 import type { CatalogItem, CircuitComponent, ComponentType, CustomChipDefinition, PinDef } from './types.ts';
 
 export const TRACE_COLORS = [
@@ -763,8 +764,11 @@ export const CATALOG: CatalogItem[] = [
   },
 ];
 
+CATALOG.push(...EXTRA_ITEMS);
+const BY_TYPE = new Map(CATALOG.map((c) => [c.type as string, c]));
+
 export function getCatalogItem(type: ComponentType): CatalogItem {
-  return CATALOG.find((c) => c.type === type) ?? CATALOG[0];
+  return BY_TYPE.get(type) ?? CATALOG[0];
 }
 
 export function getComponentPins(
@@ -795,6 +799,7 @@ export function getPinWorldPos(
 
 export function formatSI(val: number, unit: string): string {
   if (unit === '0V' || unit === '' || unit === 'LUT4' || unit === 'HEX') return unit;
+  if (/^( cells|%| mT|°|N$|mA|s$|β|:1|× )/.test(unit)) return `${Number(val.toFixed(2))}${unit}`;
   const abs = Math.abs(val);
   if (abs === 0) return `0${unit}`;
   if (abs >= 1e6) return `${(val / 1e6).toFixed(1)}M${unit}`;
@@ -806,7 +811,7 @@ export function formatSI(val: number, unit: string): string {
   return `${val.toExponential(1)}${unit}`;
 }
 
-export function formatElec(val: number, unit: 'V' | 'A' | 'W'): string {
+export function formatElec(val: number, unit: string): string {
   const abs = Math.abs(val);
   if (abs < 5e-5) return `0.0${unit}`;
   if (abs >= 1) return `${val.toFixed(2)}${unit}`;

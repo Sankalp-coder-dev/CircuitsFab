@@ -1,4 +1,5 @@
 import { formatSI, getCatalogItem, getComponentPins, getPinWorldPos } from './catalog.ts';
+import { EXTRA } from './moreParts.ts';
 import type { CircuitComponent, CustomChipDefinition, Wire } from './types.ts';
 
 export interface Camera3D {
@@ -718,7 +719,28 @@ export function renderCircuit3D(
         break;
       }
       default: {
-        drawBox3D(cx, cy, 2, 16, 16, 8, comp.rotation, '#57606A', '#32383F', '#24292F');
+        // Extended parts: shape and colour from what the part is
+        const extra = EXTRA[comp.type];
+        const DOME: Record<string, string> = { LED_Y: '#FACC15', LED_G: '#22C55E', LED_B: '#3B82F6', LED_W: '#F8FAFC', LED_UV: '#8B5CF6', LED_IR: '#9F1239', RGB: '#E5E7EB', LAMP: '#FDE047', PIR: '#F9FAFB' };
+        const ROUND: Record<string, [string, string, number, number]> = { MOTOR: ['#6B7280', '#9CA3AF', 24, 26], FAN: ['#1D4ED8', '#60A5FA', 26, 14], COIN: ['#9CA3AF', '#D1D5DB', 24, 7], LDR: ['#B45309', '#FDE68A', 17, 7], FSR: ['#374151', '#9CA3AF', 22, 3], SUPERCAP: ['#115E59', '#0F766E', 20, 26], CERCAP: ['#B45309', '#F59E0B', 12, 12], SPEAKER: ['#374151', '#D1D5DB', 28, 12], MIC: ['#9CA3AF', '#374151', 15, 12] };
+        if (DOME[comp.type]) {
+          const lit = !comp.blown && Math.abs(comp.branchCurrent) > 0.001;
+          const col = comp.blown ? '#3B3434' : DOME[comp.type];
+          if (lit) drawCylinder3D(cx, cy, 1, 26, 2, col, '#FFFBEB', 16);
+          drawCylinder3D(cx, cy, 3, 15, 4, col, col, 16);
+          drawCylinder3D(cx, cy, 7, 12.5, 16, col, col, 16);
+          drawCylinder3D(cx, cy, 23, 9, 5, col, lit ? '#FFFFFF' : col, 14);
+        } else if (ROUND[comp.type]) {
+          const [side, top, r, h] = ROUND[comp.type];
+          drawCylinder3D(cx, cy, 2, r, h, side, top, 18);
+        } else {
+          const big = pins.length > 4;
+          const halfW = big ? 34 : pins.length > 2 ? 24 : 20;
+          const halfH = big ? Math.max(24, (Math.max(...pins.map((p) => Math.abs(p.dy))) * gridSize) + 10) : 14;
+          const tone: Record<string, [string, string, string]> = { Power: ['#B45309', '#92400E', '#78350F'], Basics: ['#E6C280', '#D4AC63', '#B89149'], Inputs: ['#2563EB', '#1D4ED8', '#1E40AF'], Sensors: ['#15803D', '#166534', '#14532D'], Outputs: ['#DC2626', '#B91C1C', '#991B1B'], Meters: ['#7C3AED', '#6D28D9', '#5B21B6'] };
+          const [a, b, c] = big || !extra ? ['#3B424B', '#24292F', '#1B1F24'] : (tone[extra.group] ?? ['#3B424B', '#24292F', '#1B1F24']);
+          drawBox3D(cx, cy, 3, halfW, halfH, big ? 9 : 14, comp.rotation, a, b, c);
+        }
       }
     }
 

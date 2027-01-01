@@ -32,11 +32,12 @@ export type ComponentType =
   | 'FPGA'
   | 'IC555'
   | 'ARDUINO'
-  | 'CUSTOM_IC';
+  | 'CUSTOM_IC'
+  | (string & {}); // extended parts, see moreParts.ts
 
 export type ComponentCategory = 'analog' | 'digital' | 'chips';
 
-export type AppSubpage = 'home' | 'circuit' | 'labs' | 'fpga' | 'ide' | 'stress' | 'tutorial' | 'glossary' | 'about';
+export type AppSubpage = 'home' | 'projects' | 'learn' | 'accuracy' | 'circuit' | 'labs' | 'fpga' | 'ide' | 'stress' | 'tutorial' | 'glossary' | 'about';
 
 export interface PinDef {
   id: string;
@@ -47,7 +48,7 @@ export interface PinDef {
 }
 
 export interface CustomChipSubNode {
-  type: Exclude<ComponentType, 'CUSTOM_IC' | 'ARDUINO' | 'FPGA'>;
+  type: ComponentType;
   pins: Record<string, string>;
   value: number;
   param2?: number;

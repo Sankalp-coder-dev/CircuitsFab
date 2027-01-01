@@ -1,7 +1,10 @@
 :root {
-  --peach-banner: #FFF6F0;
-  --peach-hover: #FDECE0;
-  --peach-border: #EAD9CE;
+  color-scheme: light;
+}
+:root {
+  --peach-banner: #FFFFFF;
+  --peach-hover: #EEF0F3;
+  --peach-border: #DDE0E5;
   --bg-canvas: #F9FAFB;
   --bg-panel: #FFFFFF;
   --bg-card: #F3F4F6;
@@ -17,7 +20,7 @@
   --orange: #EA580C;
   --purple: #7C3AED;
   --teal: #0D9488;
-  --font-main: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-main: 'Lexend', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 * {
@@ -31,8 +34,8 @@
 html,
 body,
 #app {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   background-color: var(--bg-canvas);
   color: var(--ink);
@@ -59,6 +62,12 @@ select {
 button:hover {
   background-color: var(--bg-hover);
   border-color: var(--ink-muted);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #2563EB;
+  outline-offset: 2px;
 }
 
 button:active {
