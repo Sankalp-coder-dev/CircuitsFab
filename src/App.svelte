@@ -174,6 +174,9 @@
   let glossaryFilter: ComponentCategory | "all" | "concepts" = "concepts";
   let repairReport: RepairReport | null = null;
   let showShortcuts = false;
+  let showSaveAsModal = false;
+  let saveAsName = "";
+  let saveAsInput: HTMLInputElement | null = null;
   let glossarySearch = "";
 
   // Undo / Redo History Stack
@@ -363,6 +366,46 @@
       updated: Date.now(),
     });
     showToast(`Saved copy "${baseName} (Copy)"`);
+  }
+  async function openSaveAsModal() {
+    saveAsName = current?.name || "Untitled board";
+    showSaveAsModal = true;
+    showExportMenu = false;
+    await afterRender();
+    saveAsInput?.focus();
+    saveAsInput?.select();
+  }
+  function commitSaveAs(asCopy = false) {
+    const finalName = saveAsName.trim() || "Untitled board";
+    if (ok !== "yes") {
+      startSaving();
+      ok = consent();
+    }
+    if (asCopy || !current) {
+      openProject({
+        id: newId(),
+        name: finalName,
+        components: structuredClone(components),
+        wires: structuredClone(wires),
+        customChips: structuredClone(customChips),
+        updated: Date.now(),
+      });
+    } else {
+      current = {
+        ...current,
+        name: finalName,
+        components: structuredClone(components),
+        wires: structuredClone(wires),
+        customChips: structuredClone(customChips),
+        updated: Date.now(),
+      };
+      projects = [...projects.filter((p) => p.id !== current!.id), current];
+      saveProjects(projects);
+      lastSaved = snapshot();
+      hasSavedDesign = true;
+    }
+    showSaveAsModal = false;
+    showToast(`Saved "${finalName}" locally`);
   }
   /** The Tutorials box: pick up where they stopped, with the lesson list open. */
   function openTutorials() {
@@ -1696,6 +1739,13 @@ endmodule`;
     rafId = requestAnimationFrame(tick);
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        if (activeSubpage === "circuit" && !lesson) {
+          e.preventDefault();
+          openSaveAsModal();
+          return;
+        }
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         if (
           document.activeElement?.tagName !== "INPUT" &&
@@ -1718,6 +1768,7 @@ endmodule`;
       } else if (e.key === "Escape") {
         wiringFrom = null;
         showShortcuts = false;
+        showSaveAsModal = false;
       } else if (e.key === "?") {
         showShortcuts = !showShortcuts;
       } else if (e.key === " ") {
@@ -1936,6 +1987,13 @@ endmodule`;
             <div class="menu-section-label">Boards</div>
             <button
               on:click={() => {
+                openSaveAsModal();
+              }}
+            >
+              Save Board As… (Ctrl+S)
+            </button>
+            <button
+              on:click={() => {
                 createNewBoard();
                 showExportMenu = false;
               }}
@@ -1958,6 +2016,15 @@ endmodule`;
               }}
             >
               Saved Boards ({projects.length})
+            </button>
+            <button
+              on:click={() => {
+                answer(ok !== "yes");
+                showExportMenu = false;
+                showToast(ok === "yes" ? "Cookies enabled — boards save locally" : "Cookies disabled — session only");
+              }}
+            >
+              Cookies &amp; Save: {ok === "yes" ? "On" : "Off"}
             </button>
             <div class="menu-divider"></div>
             <div class="menu-section-label">Simulation Mode</div>
@@ -6808,6 +6875,35 @@ endmodule`;
   </div>
 {/if}
 
+{#if showSaveAsModal}
+  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+  <div class="shortcuts-backdrop" on:click={() => (showSaveAsModal = false)}>
+    <form class="shortcuts-modal" on:click|stopPropagation on:submit|preventDefault={() => commitSaveAs(false)}>
+      <div class="shortcuts-head">
+        <h3>Save Board</h3>
+        <button type="button" class="shortcuts-close" aria-label="Close save dialog" on:click={() => (showSaveAsModal = false)}>✕</button>
+      </div>
+      <label class="save-as-label" for="save-as-name">Board name</label>
+      <input
+        id="save-as-name"
+        class="save-as-input"
+        type="text"
+        maxlength="60"
+        placeholder="e.g. 555 LED Dimmer"
+        bind:this={saveAsInput}
+        bind:value={saveAsName}
+      />
+      <p class="save-as-note">
+        Stored locally in your browser using cookies &amp; local storage. No account required.
+      </p>
+      <div class="save-as-actions">
+        <button type="button" class="save-as-sec" on:click={() => commitSaveAs(true)}>Save as Copy</button>
+        <button type="submit" class="save-as-pri">Save Board</button>
+      </div>
+    </form>
+  </div>
+{/if}
+
 {#if showShortcuts}
   <div class="shortcuts-shade" role="presentation" on:click|self={() => (showShortcuts = false)}>
     <div class="shortcuts-card" role="dialog" aria-label="Keyboard shortcuts">
@@ -6852,6 +6948,58 @@ endmodule`;
     outline: none;
     border-color: var(--blue);
     background: #ffffff;
+  }
+  .save-as-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    margin-bottom: 6px;
+  }
+  .save-as-input {
+    width: 100%;
+    padding: 8px 10px;
+    font-size: 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--ink);
+    background: #fff;
+    user-select: text;
+  }
+  .save-as-input:focus {
+    outline: none;
+    border-color: var(--blue);
+  }
+  .save-as-note {
+    margin: 8px 0 14px;
+    font-size: 12px;
+    color: var(--ink-muted);
+    line-height: 1.4;
+  }
+  .save-as-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .save-as-sec {
+    padding: 7px 12px;
+    font-size: 13px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+    color: var(--ink);
+  }
+  .save-as-pri {
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 7px;
+    border: 1px solid var(--blue);
+    background: var(--blue);
+    color: #fff;
+  }
+  .save-as-pri:hover {
+    background: var(--blue-hover);
   }
   .hint-3d { position: absolute; left: 14px; bottom: 12px; margin: 0; font-size: 13px; color: #fff; background: rgba(23, 25, 28, 0.72); padding: 5px 10px; border-radius: 6px; pointer-events: none; }
   .demo-tag { font-size: 13px; padding: 3px 9px; border-radius: 6px; background: #ffc929; white-space: nowrap; }
