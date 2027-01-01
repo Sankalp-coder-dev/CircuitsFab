@@ -44,7 +44,6 @@
   import { diagnose, type Finding } from "./lib/doctor.ts";
   import { boundsOf } from "./lib/thumb.ts";
   import { loadProgress, loadProjects, newId, saveProgress, startSaving, saveProjects, type Project } from "./lib/projects.ts";
-  import Home from "./pages/Home.svelte";
   import Projects from "./pages/Projects.svelte";
   import Accuracy from "./pages/Accuracy.svelte";
   import LessonPanel from "./pages/LessonPanel.svelte";
@@ -1554,12 +1553,18 @@ endmodule`;
       activeSubpage = "circuit";
       showToast("Loaded circuit from shared URL");
     } else {
-      if (fromStorage && fromStorage.components.length > 0 && !projects.some((p) => p.id === "restored")) {
-        // bring a board saved by the older version into the gallery
-        projects = [...projects, { id: "restored", name: "My saved board", components: fromStorage.components, wires: fromStorage.wires, customChips: fromStorage.customChips, updated: Date.now() }];
-        saveProjects(projects);
+      if (fromStorage && fromStorage.components.length > 0) {
+        components = fromStorage.components;
+        wires = fromStorage.wires;
+        if (fromStorage.customChips.length > 0) customChips = fromStorage.customChips;
+        hasSavedDesign = true;
+        if (!projects.some((p) => p.id === "restored")) {
+          projects = [...projects, { id: "restored", name: "My saved board", components: fromStorage.components, wires: fromStorage.wires, customChips: fromStorage.customChips, updated: Date.now() }];
+          saveProjects(projects);
+        }
+      } else {
+        loadPresetById("led-basic");
       }
-      loadPresetById("led-basic");
     }
     if (fromHash || presetParam) {
       current = { id: newId(), name: fromHash ? "Shared circuit" : "Example", components, wires, customChips, updated: Date.now() };
@@ -1697,14 +1702,30 @@ endmodule`;
 
     {#if activeSubpage !== "home"}
       <nav class="subpage-nav" aria-label="Primary navigation">
-        <button class="subpage-btn" class:active={activeSubpage === "projects"} on:click={() => goTo("projects")}>Projects</button>
-        <button class="subpage-btn" class:active={activeSubpage === "circuit" && !!lesson} on:click={openTutorials}>Tutorials</button>
-        {#if current}
-          <button class="subpage-btn" class:active={activeSubpage === "circuit" && !lesson} on:click={() => (activeSubpage = "circuit")}>Board</button>
-        {/if}
+        <button
+          class="subpage-btn"
+          class:active={activeSubpage === "circuit" && !lesson}
+          on:click={() => {
+            lesson = null;
+            activeSubpage = "circuit";
+          }}
+        >
+          Board
+        </button>
+
+        <button
+          class="subpage-btn"
+          class:active={activeSubpage === "circuit" && !!lesson}
+          on:click={openTutorials}
+        >
+          Tutorial
+        </button>
+
         <button
           class="subpage-btn"
           class:active={activeSubpage === "labs" ||
+            activeSubpage === "projects" ||
+            activeSubpage === "accuracy" ||
             activeSubpage === "fpga" ||
             activeSubpage === "ide" ||
             activeSubpage === "stress" ||
@@ -1718,12 +1739,6 @@ endmodule`;
           {/if}
         </button>
       </nav>
-      {#if current && activeSubpage === "circuit"}
-        <input class="proj-name" id="project-name" aria-label="Circuit name" maxlength="60" bind:value={current.name} on:keydown={(e) => e.key === "Enter" && e.currentTarget.blur()} on:blur={() => { if (current && !current.name.trim()) current.name = "Untitled circuit"; storeCurrent(); }} />
-        <span class="proj-tag">Project</span>
-      {:else if lesson && activeSubpage === "circuit"}
-        <b class="lesson-name">{numberOf(lesson.id)} {lesson.title}</b>
-      {/if}
     {/if}
   </div>
 
@@ -1944,9 +1959,9 @@ endmodule`;
     </div>
   {:else}
     <div class="banner-right">
-      {#if activeSubpage === "home"}<button class="subpage-btn" on:click={openTutorials}>Tutorials</button>{/if}
-      <button class="subpage-btn" on:click={() => goTo("accuracy")}>Accuracy</button>
-      <button class="subpage-btn" on:click={() => goTo("about")}>About</button>
+      <button class="subpage-btn" on:click={() => goTo("about")}>
+        ABOUT
+      </button>
     </div>
   {/if}
 </header>
@@ -1962,7 +1977,220 @@ endmodule`;
      SUBPAGE 1: CIRCUIT BUILDER (Desmos 2D Canvas + Interactive Tutorial Bar + Collapsed 3D Drawer)
      ========================================================================= -->
 {#if activeSubpage === "home"}
-  <Home back={ok === "yes"} on:projects={() => goTo("projects")} on:learn={openTutorials} on:accuracy={() => goTo("accuracy")} on:lesson={(e) => openLesson(e.detail)} />
+  <main class="home-page">
+    <div class="home-center">
+      <!-- Visual schematic hero -->
+      <svg
+        class="home-hero-svg"
+        viewBox="0 0 320 110"
+        fill="none"
+        aria-hidden="true"
+      >
+        <rect
+          x="8"
+          y="8"
+          width="304"
+          height="94"
+          rx="12"
+          fill="#FFFFFF"
+          stroke="#D8DEE4"
+          stroke-width="1.5"
+        />
+        <!-- 5V Source -->
+        <circle
+          cx="58"
+          cy="55"
+          r="18"
+          fill="#FFD8BE"
+          stroke="#E5B290"
+          stroke-width="1.5"
+        />
+        <text
+          x="58"
+          y="59"
+          text-anchor="middle"
+          fill="#1F2328"
+          font-size="11"
+          font-weight="700"
+        >
+          5V
+        </text>
+        <!-- Wire to Resistor -->
+        <line
+          x1="76"
+          y1="55"
+          x2="112"
+          y2="55"
+          stroke="#2D70B3"
+          stroke-width="2.5"
+          stroke-linecap="round"
+        />
+        <!-- Resistor -->
+        <rect
+          x="112"
+          y="45"
+          width="46"
+          height="20"
+          rx="4"
+          fill="#F4F5F7"
+          stroke="#57606A"
+          stroke-width="1.5"
+        />
+        <line
+          x1="122"
+          y1="45"
+          x2="122"
+          y2="65"
+          stroke="#C74440"
+          stroke-width="2.5"
+        />
+        <line
+          x1="132"
+          y1="45"
+          x2="132"
+          y2="65"
+          stroke="#FA7E19"
+          stroke-width="2.5"
+        />
+        <line
+          x1="146"
+          y1="45"
+          x2="146"
+          y2="65"
+          stroke="#388C46"
+          stroke-width="2.5"
+        />
+        <!-- Wire to LED -->
+        <line
+          x1="158"
+          y1="55"
+          x2="196"
+          y2="55"
+          stroke="#2D70B3"
+          stroke-width="2.5"
+          stroke-linecap="round"
+        />
+        <!-- Glowing LED -->
+        <circle cx="216" cy="55" r="22" fill="#388C46" fill-opacity="0.14" />
+        <circle
+          cx="216"
+          cy="55"
+          r="14"
+          fill="#388C46"
+          stroke="#1F2328"
+          stroke-width="1.5"
+        />
+        <circle cx="212" cy="51" r="3.5" fill="#FFFFFF" fill-opacity="0.7" />
+        <!-- Ground -->
+        <line
+          x1="230"
+          y1="55"
+          x2="264"
+          y2="55"
+          stroke="#57606A"
+          stroke-width="2"
+        />
+        <line
+          x1="264"
+          y1="45"
+          x2="264"
+          y2="65"
+          stroke="#1F2328"
+          stroke-width="2"
+        />
+        <line
+          x1="270"
+          y1="49"
+          x2="270"
+          y2="61"
+          stroke="#1F2328"
+          stroke-width="2"
+        />
+        <line
+          x1="276"
+          y1="52"
+          x2="276"
+          y2="58"
+          stroke="#1F2328"
+          stroke-width="2"
+        />
+      </svg>
+
+      <h1 class="home-title">CircuitFab</h1>
+      <p class="home-subtitle">
+        Analog circuits, digital logic, and 3D PCBs in the browser.
+      </p>
+
+      <div class="home-cta-row">
+        <button
+          class="home-primary-btn"
+          on:click={() => {
+            lesson = null;
+            loadPresetById("led-basic");
+            activeSubpage = "circuit";
+          }}
+        >
+          Start Building
+        </button>
+        <button
+          class="home-secondary-btn"
+          on:click={() => importFileInput?.click()}
+        >
+          Import Design
+        </button>
+        <button
+          class="home-tutorial-btn"
+          on:click={openTutorials}
+        >
+          Guided Tutorial
+        </button>
+      </div>
+
+      <div class="home-quick-row" aria-label="Quick start circuits">
+        {#if hasSavedDesign}
+          <button
+            class="home-chip"
+            on:click={() => {
+              lesson = null;
+              activeSubpage = "circuit";
+            }}
+          >
+            Resume Saved ({components.length} parts)
+          </button>
+        {/if}
+        <button
+          class="home-chip"
+          on:click={() => {
+            lesson = null;
+            loadPresetById("led-basic");
+            activeSubpage = "circuit";
+          }}
+        >
+          Simple LED
+        </button>
+        <button
+          class="home-chip"
+          on:click={() => {
+            lesson = null;
+            loadPresetById("arduino-npn");
+            activeSubpage = "circuit";
+          }}
+        >
+          Arduino + NPN
+        </button>
+        <button
+          class="home-chip"
+          on:click={() => {
+            lesson = null;
+            loadPresetById("timer-555");
+            activeSubpage = "circuit";
+          }}
+        >
+          555 Blinker
+        </button>
+      </div>
+    </div>
+  </main>
 {/if}
 
 {#if activeSubpage === "labs"}
@@ -2045,9 +2273,24 @@ endmodule`;
         </article>
 
         <article class="lab-card">
+          <h2>Projects Gallery</h2>
+          <p>
+            Manage saved boards, browse ready-made starter circuits, and track
+            your course progress.
+          </p>
+          <button
+            class="lab-launch-btn"
+            on:click={() => goTo("projects")}
+          >
+            Open Projects →
+          </button>
+        </article>
+
+        <article class="lab-card">
           <h2>Glossary &amp; About</h2>
           <p>
-            Component reference notes, Ohm's law formulas, and project overview.
+            Component reference notes, Ohm's law formulas, physics accuracy
+            benchmarks, and project overview.
           </p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button
@@ -2055,6 +2298,12 @@ endmodule`;
               on:click={() => (activeSubpage = "glossary")}
             >
               Glossary →
+            </button>
+            <button
+              class="lab-launch-btn"
+              on:click={() => goTo("accuracy")}
+            >
+              Accuracy →
             </button>
             <button
               class="lab-launch-btn"
@@ -5113,7 +5362,7 @@ endmodule`;
         </div>
       {/if}
     </section>
-    {#if lesson && !full3D}<LessonPanel {lesson} step={lessonStep} done={lessonDone} finished={progress.done} bind:hint={hintOn} on:doit={lessonDoIt} on:next={lessonAdvance} on:reset={() => lesson && beginLesson(lesson)} on:keep={keepBoard} on:close={() => { goTo("projects"); lesson = null; }} on:lesson={(e) => openLesson(e.detail)} />{/if}
+    {#if lesson && !full3D}<LessonPanel {lesson} step={lessonStep} done={lessonDone} finished={progress.done} bind:hint={hintOn} on:doit={lessonDoIt} on:next={lessonAdvance} on:reset={() => lesson && beginLesson(lesson)} on:keep={keepBoard} on:close={() => { lesson = null; }} on:lesson={(e) => openLesson(e.detail)} />{/if}
   </main>
 
   <!-- =========================================================================
